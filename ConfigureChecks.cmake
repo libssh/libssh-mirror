@@ -68,6 +68,22 @@ check_include_file(ifaddrs.h HAVE_IFADDRS_H)
 check_include_file(getopt.h HAVE_GETOPT_H)
 check_function_exists(getopt HAVE_GETOPT)
 
+if (GSSAPI_FOUND)
+    set(CMAKE_REQUIRED_INCLUDES ${GSSAPI_INCLUDE_DIR})
+    check_include_file(gssapi/gssapi_ext.h HAVE_GSSAPI_GSSAPI_EXT_H)
+
+    set(_GSSAPI_HEADERS "gssapi/gssapi.h")
+    if (HAVE_GSSAPI_GSSAPI_EXT_H)
+        list(APPEND _GSSAPI_HEADERS "gssapi/gssapi_ext.h")
+    endif ()
+
+    set(CMAKE_REQUIRED_LIBRARIES ${GSSAPI_LIBRARIES})
+    check_symbol_exists(gss_export_cred "${_GSSAPI_HEADERS}" HAVE_GSS_EXPORT_CRED)
+    check_symbol_exists(gss_import_cred "${_GSSAPI_HEADERS}" HAVE_GSS_IMPORT_CRED)
+    unset(CMAKE_REQUIRED_LIBRARIES)
+    unset(CMAKE_REQUIRED_INCLUDES)
+endif ()
+
 if (WIN32)
   check_include_file(io.h HAVE_IO_H)
 

@@ -70,6 +70,9 @@
 /* Define to 1 if you have the <getopt.h> header file. */
 #cmakedefine HAVE_GETOPT_H 1
 
+/* Define to 1 if you have the <gssapi/gssapi_ext.h> header file. */
+#cmakedefine HAVE_GSSAPI_GSSAPI_EXT_H 1
+
 /* Define to 1 if you have the `getopt' function. */
 #cmakedefine HAVE_GETOPT 1
 
@@ -164,6 +167,12 @@
 
 /* Define to 1 if you have the `getaddrinfo' function. */
 #cmakedefine HAVE_GETADDRINFO 1
+
+/* Define to 1 if you have the `gss_export_cred' function. */
+#cmakedefine HAVE_GSS_EXPORT_CRED 1
+
+/* Define to 1 if you have the `gss_import_cred' function. */
+#cmakedefine HAVE_GSS_IMPORT_CRED 1
 
 /* Define to 1 if you have the `poll' function. */
 #cmakedefine HAVE_POLL 1

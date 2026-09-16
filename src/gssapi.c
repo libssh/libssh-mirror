@@ -29,6 +29,9 @@
 #endif
 
 #include <gssapi/gssapi.h>
+#ifdef HAVE_GSSAPI_GSSAPI_EXT_H
+#include <gssapi/gssapi_ext.h>
+#endif
 
 #include <libssh/buffer.h>
 #include <libssh/callbacks.h>
@@ -111,6 +114,7 @@ ssh_gssapi_free(ssh_session session)
                     session->gssapi->client.client_deleg_creds) {
         gss_release_cred(&min, &session->gssapi->client.creds);
     }
+    gss_release_cred(&min, &session->gssapi->client_creds);
     gss_release_oid(&min, &session->gssapi->client.oid);
     gss_delete_sec_context(&min, &session->gssapi->ctx, GSS_C_NO_BUFFER);
 
@@ -595,17 +599,47 @@ end:
     return SSH_PACKET_USED;
 }
 
-/** @brief returns the client credentials of the connected client.
+/**
+ * @brief Returns a copy of the client credentials of the connected client.
+ *
  * If the client has given a forwardable token, the SSH server will
  * retrieve it.
- * @returns gssapi credentials handle.
- * @returns NULL if no forwardable token is available.
+ *
+ * The caller assumes ownership of the returned credentials handle and is
+ * responsible for releasing it using gss_release_cred().
+ *
+ * @param[in] session The SSH session.
+ *
+ * @returns A copy of the GSSAPI credentials handle.
+ * @returns NULL if no forwardable token is available or on error.
  */
 ssh_gssapi_creds ssh_gssapi_get_creds(ssh_session session)
 {
-    if (!session || !session->gssapi || session->gssapi->client_creds == GSS_C_NO_CREDENTIAL)
+#if defined(HAVE_GSS_EXPORT_CRED) && defined(HAVE_GSS_IMPORT_CRED)
+    OM_uint32 maj_stat, min_stat;
+    gss_buffer_desc token = GSS_C_EMPTY_BUFFER;
+    gss_cred_id_t creds = GSS_C_NO_CREDENTIAL;
+
+    if (!session || !session->gssapi || session->gssapi->client_creds == GSS_C_NO_CREDENTIAL) {
         return NULL;
-    return (ssh_gssapi_creds)session->gssapi->client_creds;
+    }
+
+    maj_stat = gss_export_cred(&min_stat, session->gssapi->client_creds, &token);
+    if (maj_stat != GSS_S_COMPLETE) {
+        ssh_gssapi_log_error(SSH_LOG_WARN, "exporting creds", maj_stat, min_stat);
+        return NULL;
+    }
+    maj_stat = gss_import_cred(&min_stat, &token, &creds);
+    gss_release_buffer(&min_stat, &token);
+    if (maj_stat != GSS_S_COMPLETE) {
+        ssh_gssapi_log_error(SSH_LOG_WARN, "importing creds", maj_stat, min_stat);
+        return NULL;
+    }
+    return (ssh_gssapi_creds)creds;
+#else
+    (void)session;
+    return NULL;
+#endif
 }
 
 #endif /* SERVER */
