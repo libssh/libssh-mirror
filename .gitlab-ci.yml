@@ -9,6 +9,9 @@ variables:
   TUMBLEWEED_BUILD: buildenv-tumbleweed
   UBUNTU_BUILD: buildenv-ubuntu
   ALPINE_BUILD: buildenv-alpine
+  # Run the tests in parallel. They mostly wait for each other (sshd, sockets),
+  # so this can be more than the number of CPUs of the runner.
+  CTEST_PARALLEL_LEVEL: 4
 
 stages:
   - review
