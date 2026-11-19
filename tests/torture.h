@@ -130,10 +130,13 @@ ssh_session torture_ssh_session(struct torture_state *s,
 
 ssh_session torture_ssh_session_proxyjump(void);
 
+#if defined(WITH_SERVER) && !defined(_WIN32)
 ssh_bind torture_ssh_bind(const char *addr,
                           const unsigned int port,
                           enum ssh_keytypes_e key_type,
                           const char *private_key_file);
+unsigned int torture_ssh_bind_port(ssh_bind sshbind);
+#endif /* WITH_SERVER && !_WIN32 */
 
 struct torture_sftp *torture_sftp_session(ssh_session session);
 struct torture_sftp *torture_sftp_session_channel(ssh_session session,

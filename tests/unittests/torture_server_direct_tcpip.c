@@ -14,11 +14,14 @@
 #include <libssh/libssh.h>
 
 #define TEST_SERVER_HOST "127.0.0.1"
-#define TEST_SERVER_PORT 2222
 #define TEST_DEST_HOST "127.0.0.1"
 #define TEST_DEST_PORT 12345
 #define TEST_ORIG_HOST "127.0.0.1"
 #define TEST_ORIG_PORT 54321
+
+/* The server listens on a port chosen by the kernel, so that the tests can
+ * run in parallel */
+static unsigned int test_server_port;
 
 struct hostkey_state {
     const char *hostkey;
@@ -76,7 +79,7 @@ static int teardown(void **state)
 
 static void *client_thread(void *arg)
 {
-    unsigned int test_port = TEST_SERVER_PORT;
+    unsigned int test_port = test_server_port;
     int rc;
     ssh_session session = NULL;
     ssh_channel channel = NULL;
@@ -180,10 +183,11 @@ static void torture_ssh_channel_direct_tcpip(void **state, int should_accept)
 
     /* Create server */
     sshbind = torture_ssh_bind(TEST_SERVER_HOST,
-                               TEST_SERVER_PORT,
+                               0,
                                h->key_type,
                                h->hostkey_path);
     assert_non_null(sshbind);
+    test_server_port = torture_ssh_bind_port(sshbind);
 
     channel_data.should_accept = should_accept;
 

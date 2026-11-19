@@ -13,7 +13,6 @@
 #include <libssh/libssh.h>
 
 #define TEST_SERVER_HOST "127.0.0.1"
-#define TEST_SERVER_PORT 2222
 
 struct hostkey_state {
     const char *hostkey;
@@ -21,6 +20,10 @@ struct hostkey_state {
     enum ssh_keytypes_e key_type;
     int fd;
 };
+
+/* The server listens on a port chosen by the kernel, so that the tests can
+ * run in parallel */
+static unsigned int test_server_port;
 
 static int setup(void **state) {
     struct hostkey_state *h;
@@ -57,7 +60,7 @@ static int setup(void **state) {
 static int teardown(void **state) {
     struct hostkey_state *h = (struct hostkey_state *)*state;
 
-    unlink(h->hostkey);
+    unlink(h->hostkey_path);
     free(h->hostkey_path);
     free(h);
 
@@ -71,7 +74,7 @@ static int teardown(void **state) {
 static const uint32_t x11_screen_number = 1;
 
 static void *client_thread(void *arg) {
-    unsigned int test_port = TEST_SERVER_PORT;
+    unsigned int test_port = test_server_port;
     int rc;
     ssh_session session;
     ssh_channel channel;
@@ -180,10 +183,11 @@ static void test_ssh_channel_request_x11(void **state) {
 
     /* Create server */
     sshbind = torture_ssh_bind(TEST_SERVER_HOST,
-                               TEST_SERVER_PORT,
+                               0,
                                h->key_type,
                                h->hostkey_path);
     assert_non_null(sshbind);
+    test_server_port = torture_ssh_bind_port(sshbind);
 
     /* Get client to connect */
     rc = pthread_create(&client_pthread, NULL, client_thread, NULL);

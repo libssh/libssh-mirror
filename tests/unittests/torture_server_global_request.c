@@ -14,9 +14,12 @@
 #include <libssh/libssh.h>
 
 #define TEST_SERVER_HOST  "127.0.0.1"
-#define TEST_SERVER_PORT  2222
 #define TEST_FORWARD_HOST "127.0.0.1"
 #define TEST_FORWARD_PORT 8080
+
+/* The server listens on a port chosen by the kernel, so that the tests can
+ * run in parallel */
+static unsigned int test_server_port;
 
 struct hostkey_state {
     const char *hostkey;
@@ -145,10 +148,11 @@ static void *server_thread(void *arg)
 
     /* Create server */
     sshbind = torture_ssh_bind(TEST_SERVER_HOST,
-                               TEST_SERVER_PORT,
+                               0,
                                h->key_type,
                                h->hostkey_path);
     assert_non_null(sshbind);
+    test_server_port = torture_ssh_bind_port(sshbind);
 
     server = ssh_new();
     assert_non_null(server);
@@ -200,7 +204,7 @@ static void torture_server_global_request_tcpip_forward(void **state)
     struct hostkey_state *h = (struct hostkey_state *)*state;
     pthread_t server_pthread;
     ssh_session session = NULL;
-    unsigned int server_port = TEST_SERVER_PORT;
+    unsigned int server_port = 0;
     int rc;
 
     rc = pthread_create(&server_pthread, NULL, server_thread, h);
@@ -213,6 +217,7 @@ static void torture_server_global_request_tcpip_forward(void **state)
     }
     pthread_mutex_unlock(&server_mutex);
 
+    server_port = test_server_port;
     session =
         torture_ssh_session(NULL, "127.0.0.1", &server_port, "foo", "bar");
     assert_non_null(session);

@@ -33,6 +33,7 @@
 #ifndef _WIN32
 #include <dirent.h>
 #include <errno.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #endif
 
@@ -528,7 +529,7 @@ failed:
     return NULL;
 }
 
-#ifdef WITH_SERVER
+#if defined(WITH_SERVER) && !defined(_WIN32)
 
 ssh_bind torture_ssh_bind(const char *addr,
                           const unsigned int port,
@@ -591,7 +592,24 @@ out:
     return sshbind;
 }
 
-#endif /* WITH_SERVER */
+/* Returns the port the bind is listening on, useful with port 0 */
+unsigned int torture_ssh_bind_port(ssh_bind sshbind)
+{
+    struct sockaddr_storage ss;
+    socklen_t len = sizeof(ss);
+    int rc;
+
+    rc = getsockname(ssh_bind_get_fd(sshbind), (struct sockaddr *)&ss, &len);
+    assert_return_code(rc, errno);
+
+    if (ss.ss_family == AF_INET6) {
+        return ntohs(((struct sockaddr_in6 *)&ss)->sin6_port);
+    }
+    assert_int_equal(ss.ss_family, AF_INET);
+    return ntohs(((struct sockaddr_in *)&ss)->sin_port);
+}
+
+#endif /* WITH_SERVER && !_WIN32 */
 
 #ifdef WITH_SFTP
 

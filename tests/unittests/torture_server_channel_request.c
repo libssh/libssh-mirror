@@ -15,7 +15,6 @@
 #include <libssh/libssh.h>
 
 #define TEST_SERVER_HOST "127.0.0.1"
-#define TEST_SERVER_PORT 2222
 
 struct hostkey_state {
     const char *hostkey;
@@ -23,6 +22,10 @@ struct hostkey_state {
     enum ssh_keytypes_e key_type;
     int fd;
 };
+
+/* The server listens on a port chosen by the kernel, so that the tests can
+ * run in parallel */
+static unsigned int test_server_port;
 
 struct server_result {
     bool queued_request_left;
@@ -140,10 +143,11 @@ static void *server_thread(void *arg)
     assert_non_null(res);
 
     sshbind = torture_ssh_bind(TEST_SERVER_HOST,
-                               TEST_SERVER_PORT,
+                               0,
                                h->key_type,
                                h->hostkey_path);
     assert_non_null(sshbind);
+    test_server_port = torture_ssh_bind_port(sshbind);
 
     server = ssh_new();
     assert_non_null(server);
@@ -199,7 +203,7 @@ static void torture_server_channel_free_drops_queued_requests(void **state)
     pthread_t server_pthread;
     ssh_session session = NULL;
     ssh_channel channel = NULL;
-    unsigned int server_port = TEST_SERVER_PORT;
+    unsigned int server_port = 0;
     int rc;
 
     rc = pthread_create(&server_pthread, NULL, server_thread, h);
@@ -207,6 +211,7 @@ static void torture_server_channel_free_drops_queued_requests(void **state)
 
     wait_flag(&is_server_ready);
 
+    server_port = test_server_port;
     session =
         torture_ssh_session(NULL, TEST_SERVER_HOST, &server_port, "foo", "bar");
     assert_non_null(session);
