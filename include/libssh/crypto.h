@@ -232,6 +232,7 @@ struct ssh_cipher_struct {
     struct chacha20_poly1305_keysched *chacha20_schedule;
     unsigned int keysize; /* bytes of key used. != keylen */
     size_t tag_size; /* overhead required for tag */
+    size_t ivsize; /* length of the IV / nonce */
     /* Counters for rekeying initialization */
     uint32_t packets;
     uint64_t blocks;

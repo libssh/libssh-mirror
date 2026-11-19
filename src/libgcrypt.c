@@ -134,7 +134,7 @@ static int blowfish_set_key(struct ssh_cipher_struct *cipher, void *key, void *I
       SAFE_FREE(cipher->key);
       return -1;
     }
-    if (gcry_cipher_setiv(cipher->key[0], IV, 8)) {
+    if (gcry_cipher_setiv(cipher->key[0], IV, cipher->ivsize)) {
       gcry_cipher_close(cipher->key[0]);
       SAFE_FREE(cipher->key);
       return -1;
@@ -198,7 +198,7 @@ static int aes_set_key(struct ssh_cipher_struct *cipher, void *key, void *IV) {
       return -1;
     }
     if(mode == GCRY_CIPHER_MODE_CBC){
-      if (gcry_cipher_setiv(cipher->key[0], IV, 16)) {
+      if (gcry_cipher_setiv(cipher->key[0], IV, cipher->ivsize)) {
         gcry_cipher_close(cipher->key[0]);
         SAFE_FREE(cipher->key);
         return -1;
@@ -207,9 +207,9 @@ static int aes_set_key(struct ssh_cipher_struct *cipher, void *key, void *IV) {
       /* Store the IV so we can handle the packet counter increments later
        * The IV is passed to the cipher context later.
        */
-      memcpy(cipher->last_iv, IV, AES_GCM_IVLEN);
+      memcpy(cipher->last_iv, IV, cipher->ivsize);
     } else {
-      if(gcry_cipher_setctr(cipher->key[0],IV,16)){
+      if(gcry_cipher_setctr(cipher->key[0], IV, cipher->ivsize)){
         gcry_cipher_close(cipher->key[0]);
         SAFE_FREE(cipher->key);
         return -1;
@@ -271,7 +271,7 @@ aes_gcm_encrypt(struct ssh_cipher_struct *cipher,
     /* increment IV */
     err = gcry_cipher_setiv(cipher->key[0],
                             cipher->last_iv,
-                            AES_GCM_IVLEN);
+                            cipher->ivsize);
     /* This actually does not increment the packet counter for the
      * current encryption operation, but for the next one. The first
      * operation needs to be completed with the derived IV.
@@ -336,7 +336,7 @@ aes_gcm_decrypt(struct ssh_cipher_struct *cipher,
     /* increment IV */
     err = gcry_cipher_setiv(cipher->key[0],
                             cipher->last_iv,
-                            AES_GCM_IVLEN);
+                            cipher->ivsize);
     /* This actually does not increment the packet counter for the
      * current encryption operation, but for the next one. The first
      * operation needs to be completed with the derived IV.
@@ -405,7 +405,7 @@ static int des3_set_key(struct ssh_cipher_struct *cipher, void *key, void *IV) {
       SAFE_FREE(cipher->key);
       return -1;
     }
-    if (gcry_cipher_setiv(cipher->key[0], IV, 8)) {
+    if (gcry_cipher_setiv(cipher->key[0], IV, cipher->ivsize)) {
       gcry_cipher_close(cipher->key[0]);
       SAFE_FREE(cipher->key);
       return -1;
@@ -736,6 +736,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "blowfish-cbc",
     .blocksize       = 8,
+    .ivsize          = 8,
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
     .keysize         = 128,
@@ -748,6 +749,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "aes128-ctr",
     .blocksize       = 16,
+    .ivsize          = 16,
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
     .keysize         = 128,
@@ -759,6 +761,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
       .name            = "aes192-ctr",
       .blocksize       = 16,
+      .ivsize          = 16,
       .keylen          = sizeof(gcry_cipher_hd_t),
       .key             = NULL,
       .keysize         = 192,
@@ -770,6 +773,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
       .name            = "aes256-ctr",
       .blocksize       = 16,
+      .ivsize          = 16,
       .keylen          = sizeof(gcry_cipher_hd_t),
       .key             = NULL,
       .keysize         = 256,
@@ -781,6 +785,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "aes128-cbc",
     .blocksize       = 16,
+    .ivsize          = 16,
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
     .keysize         = 128,
@@ -792,6 +797,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "aes192-cbc",
     .blocksize       = 16,
+    .ivsize          = 16,
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
     .keysize         = 192,
@@ -803,6 +809,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "aes256-cbc",
     .blocksize       = 16,
+    .ivsize          = 16,
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
     .keysize         = 256,
@@ -814,6 +821,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "aes128-gcm@openssh.com",
     .blocksize       = 16,
+    .ivsize          = AES_GCM_IVLEN,
     .lenfield_blocksize = 4, /* not encrypted, but authenticated */
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
@@ -828,6 +836,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "aes256-gcm@openssh.com",
     .blocksize       = 16,
+    .ivsize          = AES_GCM_IVLEN,
     .lenfield_blocksize = 4, /* not encrypted, but authenticated */
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
@@ -842,6 +851,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "3des-cbc",
     .blocksize       = 8,
+    .ivsize          = 8,
     .keylen          = sizeof(gcry_cipher_hd_t),
     .key             = NULL,
     .keysize         = 192,
@@ -855,6 +865,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     .ciphertype      = SSH_AEAD_CHACHA20_POLY1305,
     .name            = "chacha20-poly1305@openssh.com",
     .blocksize       = 8,
+    .ivsize          = 0,
     .lenfield_blocksize = 4,
     .keylen          = sizeof(struct chacha20_poly1305_keysched),
     .keysize         = 2 * CHACHA20_KEYLEN * 8,
@@ -873,6 +884,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = "none",
     .blocksize       = 8,
+    .ivsize          = 0,
     .keysize         = 0,
     .encrypt         = none_crypt,
     .decrypt         = none_crypt
@@ -881,6 +893,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
   {
     .name            = NULL,
     .blocksize       = 0,
+    .ivsize          = 0,
     .keylen          = 0,
     .key             = NULL,
     .keysize         = 0,

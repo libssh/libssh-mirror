@@ -276,7 +276,7 @@ cipher_set_key_gcm(struct ssh_cipher_struct *cipher,
     }
 
     /* Store the IV so we can increment the packet counter later */
-    memcpy(cipher->last_iv, IV, AES_GCM_IVLEN);
+    memcpy(cipher->last_iv, IV, cipher->ivsize);
 
     return 0;
 error:
@@ -522,7 +522,7 @@ cipher_encrypt_gcm(struct ssh_cipher_struct *cipher,
                                    MBEDTLS_GCM_ENCRYPT,
                                    len - aadlen, /* encrypted data len */
                                    cipher->last_iv, /* IV */
-                                   AES_GCM_IVLEN,
+                                   cipher->ivsize,
                                    in, /* aad */
                                    aadlen,
                                    (const unsigned char *)in + aadlen, /* input */
@@ -556,7 +556,7 @@ cipher_decrypt_gcm(struct ssh_cipher_struct *cipher,
     rc = mbedtls_gcm_auth_decrypt(&cipher->gcm_ctx,
                                   encrypted_size, /* encrypted data len */
                                   cipher->last_iv, /* IV */
-                                  AES_GCM_IVLEN,
+                                  cipher->ivsize,
                                   complete_packet, /* aad */
                                   aadlen,
                                   (const uint8_t *)complete_packet + aadlen + encrypted_size, /* tag */
@@ -920,6 +920,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "blowfish-cbc",
         .blocksize = 8,
+        .ivsize = 8,
         .keysize = 128,
         .type = MBEDTLS_CIPHER_BLOWFISH_CBC,
         .set_encrypt_key = cipher_set_encrypt_key_cbc,
@@ -932,6 +933,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes128-ctr",
         .blocksize = 16,
+        .ivsize = 16,
         .keysize = 128,
         .type = MBEDTLS_CIPHER_AES_128_CTR,
         .set_encrypt_key = cipher_set_encrypt_key,
@@ -943,6 +945,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes192-ctr",
         .blocksize = 16,
+        .ivsize = 16,
         .keysize = 192,
         .type = MBEDTLS_CIPHER_AES_192_CTR,
         .set_encrypt_key = cipher_set_encrypt_key,
@@ -954,6 +957,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes256-ctr",
         .blocksize = 16,
+        .ivsize = 16,
         .keysize = 256,
         .type = MBEDTLS_CIPHER_AES_256_CTR,
         .set_encrypt_key = cipher_set_encrypt_key,
@@ -965,6 +969,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes128-cbc",
         .blocksize = 16,
+        .ivsize = 16,
         .keysize = 128,
         .type = MBEDTLS_CIPHER_AES_128_CBC,
         .set_encrypt_key = cipher_set_encrypt_key_cbc,
@@ -976,6 +981,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes192-cbc",
         .blocksize = 16,
+        .ivsize = 16,
         .keysize = 192,
         .type = MBEDTLS_CIPHER_AES_192_CBC,
         .set_encrypt_key = cipher_set_encrypt_key_cbc,
@@ -987,6 +993,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes256-cbc",
         .blocksize = 16,
+        .ivsize = 16,
         .keysize = 256,
         .type = MBEDTLS_CIPHER_AES_256_CBC,
         .set_encrypt_key = cipher_set_encrypt_key_cbc,
@@ -999,6 +1006,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes128-gcm@openssh.com",
         .blocksize = 16,
+        .ivsize = AES_GCM_IVLEN,
         .lenfield_blocksize = 4, /* not encrypted, but authenticated */
         .keysize = 128,
         .tag_size = AES_GCM_TAGLEN,
@@ -1013,6 +1021,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes256-gcm@openssh.com",
         .blocksize = 16,
+        .ivsize = AES_GCM_IVLEN,
         .lenfield_blocksize = 4, /* not encrypted, but authenticated */
         .keysize = 256,
         .tag_size = AES_GCM_TAGLEN,
@@ -1028,6 +1037,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "3des-cbc",
         .blocksize = 8,
+        .ivsize = 8,
         .keysize = 192,
         .type = MBEDTLS_CIPHER_DES_EDE3_CBC,
         .set_encrypt_key = cipher_set_encrypt_key_cbc,
@@ -1041,6 +1051,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
         .ciphertype = SSH_AEAD_CHACHA20_POLY1305,
         .name = "chacha20-poly1305@openssh.com",
         .blocksize = 8,
+        .ivsize = 0,
         .lenfield_blocksize = 4,
         .keylen = sizeof(struct chacha20_poly1305_keysched),
         .keysize = 2 * CHACHA20_KEYLEN * 8,
@@ -1059,6 +1070,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "none",
         .blocksize = 8,
+        .ivsize = 0,
         .keysize = 0,
         .encrypt = none_crypt,
         .decrypt = none_crypt,
@@ -1067,6 +1079,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = NULL,
         .blocksize = 0,
+        .ivsize = 0,
         .keysize = 0,
         .set_encrypt_key = NULL,
         .set_decrypt_key = NULL,

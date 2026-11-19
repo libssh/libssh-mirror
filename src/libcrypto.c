@@ -1227,6 +1227,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "blowfish-cbc",
         .blocksize = 8,
+        .ivsize = 8,
         .ciphertype = SSH_BLOWFISH_CBC,
         .keysize = 128,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1240,6 +1241,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes128-ctr",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_BLOCK_SIZE,
         .ciphertype = SSH_AES128_CTR,
         .keysize = 128,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1251,6 +1253,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes192-ctr",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_BLOCK_SIZE,
         .ciphertype = SSH_AES192_CTR,
         .keysize = 192,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1262,6 +1265,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes256-ctr",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_BLOCK_SIZE,
         .ciphertype = SSH_AES256_CTR,
         .keysize = 256,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1273,6 +1277,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes128-cbc",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_BLOCK_SIZE,
         .ciphertype = SSH_AES128_CBC,
         .keysize = 128,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1284,6 +1289,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes192-cbc",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_BLOCK_SIZE,
         .ciphertype = SSH_AES192_CBC,
         .keysize = 192,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1295,6 +1301,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes256-cbc",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_BLOCK_SIZE,
         .ciphertype = SSH_AES256_CBC,
         .keysize = 256,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1306,6 +1313,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes128-gcm@openssh.com",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_GCM_IVLEN,
         .lenfield_blocksize = 4, /* not encrypted, but authenticated */
         .ciphertype = SSH_AEAD_AES128_GCM,
         .keysize = 128,
@@ -1320,6 +1328,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "aes256-gcm@openssh.com",
         .blocksize = AES_BLOCK_SIZE,
+        .ivsize = AES_GCM_IVLEN,
         .lenfield_blocksize = 4, /* not encrypted, but authenticated */
         .ciphertype = SSH_AEAD_AES256_GCM,
         .keysize = 256,
@@ -1336,6 +1345,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "3des-cbc",
         .blocksize = 8,
+        .ivsize = 8,
         .ciphertype = SSH_3DES_CBC,
         .keysize = 192,
         .set_encrypt_key = evp_cipher_set_encrypt_key,
@@ -1350,6 +1360,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
         .ciphertype = SSH_AEAD_CHACHA20_POLY1305,
         .name = "chacha20-poly1305@openssh.com",
         .blocksize = CHACHA20_BLOCKSIZE / 8,
+        .ivsize = 0,
         .lenfield_blocksize = 4,
         .keylen = sizeof(struct chacha20_poly1305_keysched),
         .keysize = 2 * CHACHA20_KEYLEN * 8,
@@ -1368,6 +1379,7 @@ static struct ssh_cipher_struct ssh_ciphertab[] = {
     {
         .name = "none",
         .blocksize = 8,
+        .ivsize = 0,
         .keysize = 0,
         .encrypt = none_crypt,
         .decrypt = none_crypt,
