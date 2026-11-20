@@ -1126,7 +1126,7 @@ int torture_run_tests(void) {
         return rc;
     }
 
-    torture_filter_tests(tests);
+    torture_filter_tests(tests_hmac);
     rc = cmocka_run_group_tests(tests_hmac, sshd_setup_hmac, sshd_teardown);
 
     ssh_finalize();
