@@ -10,7 +10,10 @@
 #include <sys/types.h>
 
 #define TEST_SERVER_HOST "127.0.0.1"
-#define TEST_SERVER_PORT 2223
+
+/* The server listens on a port chosen by the kernel, so that the tests can
+ * run in parallel */
+static unsigned int test_server_port;
 
 struct hostkey_state {
     const char *hostkey;
@@ -70,7 +73,7 @@ static int teardown(void **state)
 
 static void *client_thread(void *arg)
 {
-    unsigned int test_port = TEST_SERVER_PORT;
+    unsigned int test_port = test_server_port;
     struct counter_state *cs = (struct counter_state *)arg;
     ssh_session session = NULL;
     bool process_config = false;
@@ -152,10 +155,11 @@ static void torture_ssh_set_counters_traffic(void **state)
     ssh_callbacks_init(&server_cb);
 
     sshbind = torture_ssh_bind(TEST_SERVER_HOST,
-                               TEST_SERVER_PORT,
+                               0,
                                h->key_type,
                                h->hostkey_path);
     assert_non_null(sshbind);
+    test_server_port = torture_ssh_bind_port(sshbind);
 
     server = ssh_new();
     assert_non_null(server);

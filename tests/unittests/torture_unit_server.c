@@ -14,9 +14,11 @@
 #include "torture.h"
 #include "torture_key.h"
 
-#define TEST_SERVER_PORT 2222
-
 #if 0
+/* The server listens on a port chosen by the kernel, so that the tests can
+ * run in parallel */
+static unsigned int test_server_port;
+
 struct test_state {
     const char *hostkey;
     char *hostkey_path;
@@ -80,7 +82,7 @@ static void *int_thread(void *arg)
 
 static void *client_thread(void *arg)
 {
-    unsigned int test_port = TEST_SERVER_PORT;
+    unsigned int test_port = test_server_port;
     int rc;
     ssh_session session;
     ssh_channel channel;
@@ -114,10 +116,11 @@ static void test_ssh_accept_interrupt(void **state)
 
     /* Create server */
     sshbind = torture_ssh_bind("localhost",
-                               TEST_SERVER_PORT,
+                               0,
                                ts->key_type,
                                ts->hostkey_path);
     assert_non_null(sshbind);
+    test_server_port = torture_ssh_bind_port(sshbind);
 
     server = ssh_new();
     assert_non_null(server);
@@ -154,6 +157,7 @@ static void test_default_hostkey_paths(void **state)
 {
     int rc;
     ssh_bind sshbind = NULL;
+    unsigned int port = 0;
 
     /* state not used */
     (void)state;
@@ -164,6 +168,9 @@ static void test_default_hostkey_paths(void **state)
 
     sshbind = ssh_bind_new();
     assert_non_null(sshbind);
+
+    rc = ssh_bind_options_set(sshbind, SSH_BIND_OPTIONS_BINDPORT, &port);
+    assert_int_equal(rc, SSH_OK);
 
     /* This will fail because we don't have permission to import keys unless we run as root
      * TODO: Implement some filesystem wrapper, that would allow this check to pass by
