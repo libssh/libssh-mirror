@@ -1241,15 +1241,18 @@ torture_setup_create_sshd_config(void **state, bool pam, bool second_sshd)
     }
 }
 
-int torture_wait_for_daemon(unsigned int seconds)
+int torture_wait_for_daemon_host(const char *host, unsigned int seconds)
 {
     struct ssh_timestamp start;
+    char ping_cmd[1024];
     int rc;
 
     ssh_timestamp_init(&start);
 
+    snprintf(ping_cmd, sizeof(ping_cmd), "%s %s", SSH_PING_EXECUTABLE, host);
+
     while (!ssh_timeout_elapsed(&start, seconds * 1000)) {
-        rc = system(SSH_PING_EXECUTABLE " " TORTURE_SSH_SERVER);
+        rc = system(ping_cmd);
         if (rc == 0) {
             return 0;
         }
@@ -1257,6 +1260,11 @@ int torture_wait_for_daemon(unsigned int seconds)
         usleep(200 * 1000);
     }
     return 1;
+}
+
+int torture_wait_for_daemon(unsigned int seconds)
+{
+    return torture_wait_for_daemon_host(TORTURE_SSH_SERVER, seconds);
 }
 
 void torture_set_kdc_env_str(const char *gss_dir, char *env, size_t size)
@@ -1477,13 +1485,32 @@ static int torture_start_sshd_server(void **state, bool second_sshd)
     char sshd_start_cmd[1024];
     int rc;
     char kdc_env[255] = {0};
+    char pam_dir[1024] = {0};
+    const char *host = NULL;
 
     /* Set the default interface for the server
-     * default is 10 */
+     * default is 10 for srv, 11 for srv1 */
     setenv("SOCKET_WRAPPER_DEFAULT_IFACE",
-           second_sshd ? TORTURE_SSHD_SRV_IFACE : TORTURE_SSHD_SRV_IFACE,
+           second_sshd ? TORTURE_SSHD_SRV1_IFACE : TORTURE_SSHD_SRV_IFACE,
            1);
-    setenv("PAM_WRAPPER", "1", 1);
+
+    if (s->srv_pam) {
+        snprintf(pam_dir,
+                 sizeof(pam_dir),
+                 "%s/sshd%s/pam",
+                 s->socket_dir,
+                 second_sshd ? "1" : "");
+        if (torture_isdir(pam_dir)) {
+            torture_rmdirs(pam_dir);
+        }
+        rc = mkdir(pam_dir, 0755);
+        assert_return_code(rc, errno);
+
+        setenv("PAM_WRAPPER_DIR", pam_dir, 1);
+        setenv("PAM_WRAPPER", "1", 1);
+    } else {
+        unsetenv("PAM_WRAPPER");
+    }
 
 #ifdef WITH_GSSAPI
     setenv("NSS_WRAPPER_HOSTNAME", "server.libssh.site", 1);
@@ -1509,9 +1536,16 @@ static int torture_start_sshd_server(void **state, bool second_sshd)
     unsetenv("NSS_WRAPPER_HOSTNAME");
     setenv("SOCKET_WRAPPER_DEFAULT_IFACE", "21", 1);
     unsetenv("PAM_WRAPPER");
+    if (s->pam_dir != NULL) {
+        setenv("PAM_WRAPPER_DIR", s->pam_dir, 1);
+    } else {
+        unsetenv("PAM_WRAPPER_DIR");
+    }
 
     /* Wait until the sshd is ready to accept connections */
-    rc = torture_wait_for_daemon(15);
+    host = second_sshd ? torture_server1_address(AF_INET)
+                       : torture_server_address(AF_INET);
+    rc = torture_wait_for_daemon_host(host, 15);
     assert_int_equal(rc, 0);
 
     return SSH_OK;
@@ -1679,6 +1713,7 @@ static int torture_reload_sshd_server(void **state)
 
     rc = torture_terminate_process(s->srv_pidfile);
     assert_return_code(rc, errno);
+    unlink(s->srv_pidfile);
 
     return torture_start_sshd_server(state, false);
 }
@@ -1712,9 +1747,16 @@ void torture_teardown_sshd_server(void **state)
 {
     struct torture_state *s = *state;
 
-    torture_terminate_process(s->srv_pidfile);
+    if (s == NULL) {
+        return;
+    }
+    if (s->srv_pidfile != NULL) {
+        torture_terminate_process(s->srv_pidfile);
+        unlink(s->srv_pidfile);
+    }
     if (s->srv1_pidfile != NULL) {
         torture_terminate_process(s->srv1_pidfile);
+        unlink(s->srv1_pidfile);
     }
     torture_teardown_socket_dir(state);
 }
@@ -1722,10 +1764,22 @@ void torture_teardown_sshd_server(void **state)
 void torture_teardown_sshd_server1(void **state)
 {
     struct torture_state *s = *state;
+    char sshd1_dir[1024];
 
-    torture_terminate_process(s->srv1_pidfile);
-    SAFE_FREE(s->srv1_pidfile);
+    if (s == NULL) {
+        return;
+    }
+
+    if (s->srv1_pidfile != NULL) {
+        torture_terminate_process(s->srv1_pidfile);
+        unlink(s->srv1_pidfile);
+        SAFE_FREE(s->srv1_pidfile);
+    }
     SAFE_FREE(s->srv1_config);
+    if (s->socket_dir != NULL) {
+        snprintf(sshd1_dir, sizeof(sshd1_dir), "%s/sshd1", s->socket_dir);
+        torture_rmdirs(sshd1_dir);
+    }
 }
 #endif /* SSHD_EXECUTABLE */
 

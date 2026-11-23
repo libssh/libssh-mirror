@@ -158,6 +158,7 @@ const char *torture_server1_address(int domain);
 int torture_server_port(void);
 
 int torture_wait_for_daemon(unsigned int seconds);
+int torture_wait_for_daemon_host(const char *host, unsigned int seconds);
 
 #ifdef SSHD_EXECUTABLE
 void torture_setup_socket_dir(void **state);

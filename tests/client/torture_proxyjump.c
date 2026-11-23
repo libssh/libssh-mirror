@@ -12,6 +12,7 @@
 static int sshd_setup(void **state)
 {
     torture_setup_sshd_server(state, false);
+    torture_setup_sshd_servers(state, false);
 
     return 0;
 }
@@ -223,8 +224,6 @@ static void torture_proxyjump_multiple_sshd_jump(void **state)
         .authenticate = authenticate_doe,
     };
 
-    torture_setup_sshd_servers(state, false);
-
     rc = snprintf(proxyjump_buf,
                   sizeof(proxyjump_buf),
                   "doe@%s:22,doe@%s:22",
@@ -252,7 +251,6 @@ static void torture_proxyjump_multiple_sshd_jump(void **state)
     rc = ssh_userauth_publickey_auto(session, NULL, NULL);
     assert_int_equal(rc, SSH_AUTH_SUCCESS);
 
-    torture_teardown_sshd_server1(state);
 }
 
 static void torture_proxyjump_multiple_sshd_users_jump(void **state)
@@ -275,8 +273,6 @@ static void torture_proxyjump_multiple_sshd_users_jump(void **state)
         .verify_knownhost = verify_knownhost,
         .authenticate = authenticate_frank,
     };
-
-    torture_setup_sshd_servers(state, false);
 
     rc = snprintf(proxyjump_buf,
                   sizeof(proxyjump_buf),
@@ -305,7 +301,6 @@ static void torture_proxyjump_multiple_sshd_users_jump(void **state)
     rc = ssh_userauth_publickey_auto(session, NULL, NULL);
     assert_int_equal(rc, SSH_AUTH_SUCCESS);
 
-    torture_teardown_sshd_server1(state);
 }
 
 static void torture_proxyjump_invalid_jump(void **state)
