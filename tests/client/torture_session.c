@@ -385,12 +385,16 @@ static void torture_channel_exit_signal(void **state)
     ssh_session session = s->ssh.session;
     ssh_channel channel = NULL;
     char request[256];
+    char ready[16];
     uint32_t exit_status = (uint32_t)-1;
     char *exit_signal = NULL;
     int core_dumped = false;
     int rc;
 
-    rc = snprintf(request, sizeof(request), "cat");
+    /* sshd delivers the signal with killpg() to the process group of the
+     * command, which exists only after the forked child called setsid().
+     * Wait until the command prints something so the signal is not lost. */
+    rc = snprintf(request, sizeof(request), "echo ready; exec cat");
     assert_return_code(rc, errno);
 
     channel = ssh_channel_new(session);
@@ -402,6 +406,9 @@ static void torture_channel_exit_signal(void **state)
     /* Make the request, read parts with close */
     rc = ssh_channel_request_exec(channel, request);
     assert_ssh_return_code(session, rc);
+    rc = ssh_channel_read(channel, ready, sizeof(ready), 0);
+    assert_int_equal(rc, strlen("ready\n"));
+    assert_memory_equal(ready, "ready\n", rc);
     rc = ssh_channel_request_send_signal(channel, "TERM");
     assert_ssh_return_code(session, rc);
 
