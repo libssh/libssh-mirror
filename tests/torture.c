@@ -803,6 +803,7 @@ void torture_setup_socket_dir(void **state)
     size_t len;
     char *env = NULL;
     char gss_dir[1024] = {0};
+    char pam_dir[1024] = {0};
     int rc;
 
     s = calloc(1, sizeof(struct torture_state));
@@ -828,6 +829,12 @@ void torture_setup_socket_dir(void **state)
     assert_return_code(rc, errno);
     s->gss_dir = strdup(gss_dir);
 #endif
+
+    snprintf(pam_dir, sizeof(pam_dir), "%s/pam", s->socket_dir);
+    rc = mkdir(pam_dir, 0755);
+    assert_return_code(rc, errno);
+    s->pam_dir = strdup(pam_dir);
+    assert_non_null(s->pam_dir);
 
     p = s->socket_dir;
 
@@ -859,6 +866,7 @@ void torture_setup_socket_dir(void **state)
 
     setenv("SOCKET_WRAPPER_DIR", p, 1);
     setenv("SOCKET_WRAPPER_DEFAULT_IFACE", "170", 1);
+    setenv("PAM_WRAPPER_DIR", s->pam_dir, 1);
     env = getenv("TORTURE_GENERATE_PCAP");
     if (env != NULL && env[0] == '1') {
         setenv("SOCKET_WRAPPER_PCAP_FILE", s->pcap_file, 1);
@@ -1371,6 +1379,7 @@ void torture_setup_libssh_server(void **state, const char *server_path)
     printed = snprintf(env,
                        sizeof(env),
                        "SOCKET_WRAPPER_DIR=%s "
+                       "PAM_WRAPPER_DIR=%s "
                        "SOCKET_WRAPPER_DEFAULT_IFACE=10 "
                        "LD_PRELOAD=%s "
                        "%s "
@@ -1378,6 +1387,7 @@ void torture_setup_libssh_server(void **state, const char *server_path)
                        "NSS_WRAPPER_HOSTNAME=server.libssh.site "
                        "%s ",
                        s->socket_dir,
+                       s->pam_dir,
                        ld_preload,
                        force_fips,
                        kdc_env);
@@ -1621,6 +1631,7 @@ void torture_free_state(struct torture_state *s)
     free(s->srv_config);
     free(s->srv1_config);
     free(s->socket_dir);
+    free(s->pam_dir);
 #ifdef WITH_GSSAPI
     free(s->gss_dir);
 #endif
@@ -1638,6 +1649,7 @@ void torture_teardown_socket_dir(void **state)
     char *env = getenv("TORTURE_SKIP_CLEANUP");
     int rc;
 
+    unsetenv("PAM_WRAPPER_DIR");
     if (env != NULL && env[0] == '1') {
         fprintf(stderr,
                 "[ TORTURE  ] >>> Skipping cleanup of %s\n",

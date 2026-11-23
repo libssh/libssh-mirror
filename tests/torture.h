@@ -86,6 +86,7 @@ struct torture_ssh {
 struct torture_state {
     char *socket_dir;
     char *gss_dir;
+    char *pam_dir;
     char *pcap_file;
     char *log_file;
     char *srv_pidfile;
