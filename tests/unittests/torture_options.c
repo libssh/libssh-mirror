@@ -4897,6 +4897,24 @@ static void torture_bind_options_parse_config(void **state)
     SAFE_FREE(cwd);
 }
 
+static void torture_bind_options_parse_config_unknown_escape(void **state)
+{
+    struct bind_st *test_state;
+    ssh_bind bind;
+    int rc;
+
+    assert_non_null(state);
+    test_state = *((struct bind_st **)state);
+    assert_non_null(test_state);
+    assert_non_null(test_state->bind);
+    bind = test_state->bind;
+
+    rc = ssh_bind_options_parse_config(bind, "/etc/ssh/%h_config");
+    assert_int_not_equal(rc, 0);
+    assert_string_equal(ssh_get_error(bind),
+                        "Unknown escape sequence '%h' in '/etc/ssh/%h_config'");
+}
+
 static void torture_bind_options_config_dir(void **state)
 {
     struct bind_st *test_state;
@@ -5328,6 +5346,10 @@ torture_run_tests(void)
         cmocka_unit_test_setup_teardown(torture_bind_options_parse_config,
                                         sshbind_setup,
                                         sshbind_teardown),
+        cmocka_unit_test_setup_teardown(
+            torture_bind_options_parse_config_unknown_escape,
+            sshbind_setup,
+            sshbind_teardown),
         cmocka_unit_test_setup_teardown(torture_bind_options_config_dir,
                                         sshbind_setup,
                                         sshbind_teardown),

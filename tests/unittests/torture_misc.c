@@ -348,6 +348,31 @@ static void torture_path_expand_percent(void **state) {
     free(tmp);
 }
 
+static void torture_path_expand_unknown_escape(void **state)
+{
+    ssh_session session = *state;
+    char *tmp = NULL;
+
+    /* Set the homedir here to prevent querying the NSS DB */
+    session->opts.homedir = strdup("/home/guru");
+
+    tmp = ssh_path_expand_escape(session, "%d/.ssh/id_%i");
+    assert_null(tmp);
+    assert_string_equal(ssh_get_error(session),
+                        "Unknown escape sequence '%i' in '%d/.ssh/id_%i'");
+
+    /* Control characters from the configuration do not reach the logs */
+    tmp = ssh_path_expand_escape(session, "id_%i\n\033[2J");
+    assert_null(tmp);
+    assert_string_equal(ssh_get_error(session),
+                        "Unknown escape sequence '%i' in 'id_%i??[2J'");
+
+    tmp = ssh_path_expand_escape(session, "id_%\033");
+    assert_null(tmp);
+    assert_string_equal(ssh_get_error(session),
+                        "Unknown escape sequence '%?' in 'id_%?'");
+}
+
 static void torture_path_expand_hostname_unknown_token(void **state)
 {
     ssh_session session = *state;
@@ -1587,6 +1612,9 @@ int torture_run_tests(void) {
                                         setup,
                                         teardown),
         cmocka_unit_test_setup_teardown(torture_path_expand_percent,
+                                        setup,
+                                        teardown),
+        cmocka_unit_test_setup_teardown(torture_path_expand_unknown_escape,
                                         setup,
                                         teardown),
         cmocka_unit_test(torture_make_milliseconds),

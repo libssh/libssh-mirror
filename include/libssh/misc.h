@@ -54,6 +54,7 @@ int ssh_dir_writeable(const char *path);
 
 #define SSH_LOG_VALUE_MAX 256
 void ssh_sanitize_log_value(const char *value, char *buf, size_t buflen);
+void ssh_set_unknown_escape_error(void *error, char token, const char *s);
 
 char *ssh_path_expand_tilde(const char *d);
 /* Expand a string using session option values. */

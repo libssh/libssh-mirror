@@ -4188,8 +4188,7 @@ static char *ssh_bind_options_expand_escape(ssh_bind sshbind, const char *s)
                 x = strdup(sshbind->config_dir);
                 break;
             default:
-                ssh_set_error(sshbind, SSH_FATAL,
-                        "Wrong escape sequence detected");
+                ssh_set_unknown_escape_error(sshbind, *p, s);
                 free(buf);
                 free(r);
                 return NULL;

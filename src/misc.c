@@ -1527,6 +1527,25 @@ void ssh_sanitize_log_value(const char *value, char *buf, size_t buflen)
     }
 }
 
+/*
+ * Set the error for an escape sequence that s holds but that cannot be
+ * expanded, with both sanitized because s comes from the configuration.
+ */
+void ssh_set_unknown_escape_error(void *error, char token, const char *s)
+{
+    char token_str[3] = {'%', token, '\0'};
+    char safe_token[sizeof(token_str)];
+    char safe[SSH_LOG_VALUE_MAX];
+
+    ssh_sanitize_log_value(token_str, safe_token, sizeof(safe_token));
+    ssh_sanitize_log_value(s, safe, sizeof(safe));
+    ssh_set_error(error,
+                  SSH_FATAL,
+                  "Unknown escape sequence '%s' in '%s'",
+                  safe_token,
+                  safe);
+}
+
 /* Internal expansion helper. hostname_lenient preserves unknown %X tokens
  * literally for HostName handling.
  */
@@ -1696,7 +1715,7 @@ static char *ssh_path_expand_internal(ssh_session session,
             x = get_connection_hash(session);
             break;
         default:
-            ssh_set_error(session, SSH_FATAL, "Wrong escape sequence detected");
+            ssh_set_unknown_escape_error(session, *p, s);
             free(buf);
             free(r);
             return NULL;
