@@ -1574,7 +1574,10 @@ ssh_packet_socket_callback(const void *data, size_t receivedlen, void *user)
              * packet callbacks
              */
             session->packet_state = PACKET_STATE_PROCESSING;
-            ssh_packet_parse_type(session);
+            rc = ssh_packet_parse_type(session);
+            if (rc != SSH_OK) {
+                goto error;
+            }
             SSH_LOG(SSH_LOG_PACKET,
                     "packet: read type %hhd [len=%" PRIu32 ",padding=%hhd,"
                     "comp=%" PRIu32 ",payload=%" PRIu32 "]",
