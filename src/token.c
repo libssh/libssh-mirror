@@ -207,26 +207,35 @@ char *ssh_find_all_matching(const char *available_list,
                             const char *preferred_list)
 {
     struct ssh_tokens_st *a_tok = NULL, *p_tok = NULL;
-    int i, j;
+    char *avail = NULL;
+    bool *matched = NULL;
     char *ret = NULL;
+    size_t i, j, a_count = 0;
     size_t max, len, pos = 0;
-    int match;
+    size_t num_matched = 0;
+    int cmp;
 
     if ((available_list == NULL) || (preferred_list == NULL)) {
         return NULL;
     }
 
     max = MAX(strlen(available_list), strlen(preferred_list));
-
     ret = calloc(1, max + 1);
     if (ret == NULL) {
         return NULL;
     }
 
-    a_tok = ssh_tokenize(available_list, ',');
+    avail = ssh_remove_duplicates(available_list);
+    if (avail == NULL) {
+        SAFE_FREE(ret);
+        return NULL;
+    }
+
+    a_tok = ssh_tokenize(avail, ',');
+    SAFE_FREE(avail);
     if (a_tok == NULL) {
         SAFE_FREE(ret);
-        goto out;
+        return NULL;
     }
 
     p_tok = ssh_tokenize(preferred_list, ',');
@@ -235,10 +244,22 @@ char *ssh_find_all_matching(const char *available_list,
         goto out;
     }
 
-    for (i = 0; p_tok->tokens[i] ; i++) {
-        for (j = 0; a_tok->tokens[j]; j++) {
-            match = !strcmp(a_tok->tokens[j], p_tok->tokens[i]);
-            if (match) {
+    for (a_count = 0; a_tok->tokens[a_count] != NULL; a_count++);
+
+    matched = calloc(a_count, sizeof(bool));
+    if (matched == NULL) {
+        SAFE_FREE(ret);
+        goto out;
+    }
+
+    for (i = 0; p_tok->tokens[i] != NULL && num_matched < a_count; i++) {
+        for (j = 0; a_tok->tokens[j] != NULL; j++) {
+            if (matched[j]) {
+                continue;
+            }
+            cmp = strcmp(a_tok->tokens[j], p_tok->tokens[i]);
+            if (cmp == 0) {
+                matched[j] = true;
                 if (pos != 0) {
                     ret[pos] = ',';
                     pos++;
@@ -248,6 +269,8 @@ char *ssh_find_all_matching(const char *available_list,
                 memcpy(&ret[pos], a_tok->tokens[j], len);
                 pos += len;
                 ret[pos] = '\0';
+                num_matched++;
+                break;
             }
         }
     }
@@ -257,6 +280,7 @@ char *ssh_find_all_matching(const char *available_list,
     }
 
 out:
+    SAFE_FREE(matched);
     ssh_tokens_free(a_tok);
     ssh_tokens_free(p_tok);
     return ret;

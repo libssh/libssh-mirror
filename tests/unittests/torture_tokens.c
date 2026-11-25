@@ -95,6 +95,30 @@ static void torture_find_all_matching(UNUSED_PARAM(void **state))
     /* No matching returns NULL */
     matching = ssh_find_all_matching("c,b,a", "d,e,f");
     assert_null(matching);
+
+    /* Duplicate tokens in available list */
+    matching = ssh_find_all_matching("a,a,b,b,c,c", "b,c");
+    assert_non_null(matching);
+    assert_string_equal(matching, "b,c");
+    SAFE_FREE(matching);
+
+    /* Duplicate tokens in preferred list */
+    matching = ssh_find_all_matching("a,b,c", "b,b,c,c");
+    assert_non_null(matching);
+    assert_string_equal(matching, "b,c");
+    SAFE_FREE(matching);
+
+    /* Duplicate tokens in both lists */
+    matching = ssh_find_all_matching("a,a,b,b,c,c", "b,b,c,c,a,a");
+    assert_non_null(matching);
+    assert_string_equal(matching, "b,c,a");
+    SAFE_FREE(matching);
+
+    /* Identical duplicate tokens */
+    matching = ssh_find_all_matching("a,a,a", "a,a,a");
+    assert_non_null(matching);
+    assert_string_equal(matching, "a");
+    SAFE_FREE(matching);
 }
 
 static void tokenize_compare_expected(const char *chain, const char **expected,

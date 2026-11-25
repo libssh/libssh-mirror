@@ -1366,21 +1366,37 @@ char *ssh_keep_fips_algos(enum ssh_kex_types_e algo, const char *list)
  */
 char *ssh_add_to_default_algos(enum ssh_kex_types_e algo, const char *list)
 {
-    char *tmp = NULL, *ret = NULL;
+    char *concat = NULL, *ret = NULL;
+    const char *defaults = NULL, *methods = NULL;
+    size_t len;
+    int rc;
 
     if (algo > SSH_LANG_S_C || list == NULL || list[0] == '\0') {
         return NULL;
     }
 
     if (ssh_fips_mode()) {
-        tmp = ssh_append_without_duplicates(fips_methods[algo], list);
-        ret = ssh_find_all_matching(fips_methods[algo], tmp);
+        defaults = fips_methods[algo];
+        methods = fips_methods[algo];
     } else {
-        tmp = ssh_append_without_duplicates(default_methods[algo], list);
-        ret = ssh_find_all_matching(supported_methods[algo], tmp);
+        defaults = default_methods[algo];
+        methods = supported_methods[algo];
     }
 
-    free(tmp);
+    len = strlen(defaults) + 1 + strlen(list) + 1;
+    concat = malloc(len);
+    if (concat == NULL) {
+        return NULL;
+    }
+
+    rc = snprintf(concat, len, "%s,%s", defaults, list);
+    if (rc < 0 || (size_t)rc >= len) {
+        free(concat);
+        return NULL;
+    }
+
+    ret = ssh_find_all_matching(methods, concat);
+    free(concat);
     return ret;
 }
 
@@ -1437,21 +1453,37 @@ char *ssh_remove_from_default_algos(enum ssh_kex_types_e algo, const char *list)
  */
 char *ssh_prefix_default_algos(enum ssh_kex_types_e algo, const char *list)
 {
-    char *ret = NULL, *tmp = NULL;
+    char *concat = NULL, *ret = NULL;
+    const char *defaults = NULL, *methods = NULL;
+    size_t len;
+    int rc;
 
     if (algo > SSH_LANG_S_C || list == NULL || list[0] == '\0') {
         return NULL;
     }
 
     if (ssh_fips_mode()) {
-        tmp = ssh_prefix_without_duplicates(fips_methods[algo], list);
-        ret = ssh_find_all_matching(fips_methods[algo], tmp);
+        defaults = fips_methods[algo];
+        methods = fips_methods[algo];
     } else {
-        tmp = ssh_prefix_without_duplicates(default_methods[algo], list);
-        ret = ssh_find_all_matching(supported_methods[algo], tmp);
+        defaults = default_methods[algo];
+        methods = supported_methods[algo];
     }
 
-    free(tmp);
+    len = strlen(list) + 1 + strlen(defaults) + 1;
+    concat = malloc(len);
+    if (concat == NULL) {
+        return NULL;
+    }
+
+    rc = snprintf(concat, len, "%s,%s", list, defaults);
+    if (rc < 0 || (size_t)rc >= len) {
+        free(concat);
+        return NULL;
+    }
+
+    ret = ssh_find_all_matching(methods, concat);
+    free(concat);
     return ret;
 }
 
