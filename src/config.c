@@ -1091,28 +1091,6 @@ static int ssh_config_get_pubkey_auth(char **str, int notfound)
     return ssh_config_get_token_value(str, pubkey_auth_map, notfound);
 }
 
-#define SSH_CONFIG_LOG_VALUE_MAX 256
-
-/*
- * Replace non-printable bytes so config values cannot inject terminal
- * control sequences into logs.
- */
-static void
-ssh_config_sanitize_log_value(const char *value, char *buf, size_t buflen)
-{
-    size_t i;
-
-    strlcpy(buf, value, buflen);
-
-    for (i = 0; buf[i] != '\0'; i++) {
-        unsigned char c = (unsigned char)buf[i];
-
-        if (c < 0x20 || c > 0x7E) {
-            buf[i] = '?';
-        }
-    }
-}
-
 /* Log an unusable algorithm list at INFO; parsing continues. */
 static void ssh_config_log_unusable_algo(unsigned int count,
                                          bool is_cli,
@@ -1120,14 +1098,14 @@ static void ssh_config_log_unusable_algo(unsigned int count,
                                          const char *value)
 {
     char prefix[32] = "";
-    char safe[SSH_CONFIG_LOG_VALUE_MAX];
+    char safe[SSH_LOG_VALUE_MAX];
 
     /* The command line has no line number. */
     if (!is_cli) {
         snprintf(prefix, sizeof(prefix), "line %u: ", count);
     }
 
-    ssh_config_sanitize_log_value(value, safe, sizeof(safe));
+    ssh_sanitize_log_value(value, safe, sizeof(safe));
 
     SSH_LOG(SSH_LOG_INFO,
             "%s%s: no supported algorithm in '%s'; ignoring this setting",
@@ -1148,7 +1126,7 @@ static bool ssh_config_algo_failed(ssh_session session,
                                    const char *keyword)
 {
     char prefix[32] = "";
-    char safe[SSH_CONFIG_LOG_VALUE_MAX];
+    char safe[SSH_LOG_VALUE_MAX];
     const char *error = NULL;
 
     if (rv == SSH_OK) {
@@ -1176,7 +1154,7 @@ static bool ssh_config_algo_failed(ssh_session session,
         snprintf(prefix, sizeof(prefix), "line %u: ", count);
     }
 
-    ssh_config_sanitize_log_value(error, safe, sizeof(safe));
+    ssh_sanitize_log_value(error, safe, sizeof(safe));
     SSH_LOG(SSH_LOG_WARN, "%s%s: %s", prefix, keyword, safe);
 
     return true;

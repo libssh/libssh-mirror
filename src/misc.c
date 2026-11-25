@@ -1508,6 +1508,25 @@ err:
     return NULL;
 }
 
+/*
+ * Replace non-printable bytes so config values cannot inject terminal
+ * control sequences into logs.
+ */
+void ssh_sanitize_log_value(const char *value, char *buf, size_t buflen)
+{
+    size_t i;
+
+    strlcpy(buf, value, buflen);
+
+    for (i = 0; buf[i] != '\0'; i++) {
+        unsigned char c = (unsigned char)buf[i];
+
+        if (c < 0x20 || c > 0x7E) {
+            buf[i] = '?';
+        }
+    }
+}
+
 /* Internal expansion helper. hostname_lenient preserves unknown %X tokens
  * literally for HostName handling.
  */

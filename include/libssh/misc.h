@@ -52,6 +52,9 @@ char *ssh_get_local_hostname(void);
 int ssh_file_readaccess_ok(const char *file);
 int ssh_dir_writeable(const char *path);
 
+#define SSH_LOG_VALUE_MAX 256
+void ssh_sanitize_log_value(const char *value, char *buf, size_t buflen);
+
 char *ssh_path_expand_tilde(const char *d);
 /* Expand a string using session option values. */
 char *ssh_path_expand_escape(ssh_session session, const char *s);
