@@ -598,9 +598,15 @@ int ssh_connect(ssh_session session)
         }
     }
 
+    ssh_reset_error(session);
     ret = ssh_options_apply(session);
     if (ret < 0) {
-        ssh_set_error(session, SSH_FATAL, "Couldn't apply options");
+        /* Keep the error of the option that failed, if there is one */
+        int error_code = ssh_get_error_code(session);
+
+        if (error_code == SSH_NO_ERROR) {
+            ssh_set_error(session, SSH_FATAL, "Couldn't apply options");
+        }
         return SSH_ERROR;
     }
 

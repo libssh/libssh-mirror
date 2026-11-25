@@ -5406,6 +5406,25 @@ static void torture_config_jump(void **state)
     printf("%s: EOF\n", __func__);
 }
 
+/* Verify ssh_connect() reports why the options could not be applied */
+static void torture_config_connect_unknown_escape(void **state)
+{
+    ssh_session session = *state;
+    bool process_config = false;
+    int ret;
+
+    ret = ssh_options_set(session, SSH_OPTIONS_HOST, "example.com");
+    assert_ssh_return_code(session, ret);
+    ret = ssh_options_set(session, SSH_OPTIONS_PROCESS_CONFIG, &process_config);
+    assert_ssh_return_code(session, ret);
+    _parse_config(session, NULL, "IdentityFile ~/.ssh/id_%i\n", SSH_OK);
+
+    ret = ssh_connect(session);
+    assert_int_equal(ret, SSH_ERROR);
+    assert_string_equal(ssh_get_error(session),
+                        "Unknown escape sequence '%i' in '~/.ssh/id_%i'");
+}
+
 /* Verify Hostname directive resolves host without overwriting originalhost
  */
 static void torture_config_hostname(void **state)
@@ -6227,6 +6246,9 @@ int torture_run_tests(void)
                                         setup,
                                         teardown),
         cmocka_unit_test_setup_teardown(torture_config_jump, setup, teardown),
+        cmocka_unit_test_setup_teardown(torture_config_connect_unknown_escape,
+                                        setup,
+                                        teardown),
         cmocka_unit_test_setup_teardown(torture_config_hostname,
                                         setup,
                                         teardown),
