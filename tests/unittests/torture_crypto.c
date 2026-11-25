@@ -4,6 +4,7 @@
 
 #include "torture.h"
 #include "libssh/crypto.h"
+#include "libssh/dh.h"
 #include "libssh/chacha20-poly1305-common.h"
 
 uint8_t key[32] =
@@ -320,6 +321,50 @@ static void torture_crypto_chacha20poly1305_bad_tag(void **state)
     ssh_cipher_clear(&cipher);
 }
 
+static void torture_crypto_dh_keypair_set_keys(void **state)
+{
+    struct ssh_crypto_struct crypto = {0};
+    bignum pub = NULL;
+    int rc;
+    (void)state;
+
+    rc = ssh_dh_init();
+    assert_int_equal(rc, SSH_OK);
+
+    crypto.kex_type = SSH_KEX_DH_GROUP14_SHA256;
+    rc = ssh_dh_init_common(&crypto);
+    assert_int_equal(rc, SSH_OK);
+
+    /* Test error path: NULL ctx */
+    pub = bignum_new();
+    assert_non_null(pub);
+    rc = bignum_set_word(pub, 42);
+    assert_int_equal(rc, 1);
+    rc = ssh_dh_keypair_set_keys(NULL, DH_CLIENT_KEYPAIR, NULL, pub);
+    assert_int_equal(rc, SSH_ERROR);
+    bignum_safe_free(pub);
+
+    /* Test error path: invalid peer identifier */
+    pub = bignum_new();
+    assert_non_null(pub);
+    rc = bignum_set_word(pub, 42);
+    assert_int_equal(rc, 1);
+    rc = ssh_dh_keypair_set_keys(crypto.dh_ctx, -1, NULL, pub);
+    assert_int_equal(rc, SSH_ERROR);
+    bignum_safe_free(pub);
+
+    /* Test success path: valid peer */
+    pub = bignum_new();
+    assert_non_null(pub);
+    rc = bignum_set_word(pub, 42);
+    assert_int_equal(rc, 1);
+    rc = ssh_dh_keypair_set_keys(crypto.dh_ctx, DH_CLIENT_KEYPAIR, NULL, pub);
+    assert_int_equal(rc, SSH_OK);
+
+    ssh_dh_cleanup(&crypto);
+    ssh_dh_finalize();
+}
+
 int torture_run_tests(void) {
     int rc;
     const struct CMUnitTest tests[] = {
@@ -328,6 +373,7 @@ int torture_run_tests(void) {
         cmocka_unit_test(torture_crypto_chacha20poly1305_bad_packet_length),
         cmocka_unit_test(torture_crypto_chacha20poly1305_bad_data),
         cmocka_unit_test(torture_crypto_chacha20poly1305_bad_tag),
+        cmocka_unit_test(torture_crypto_dh_keypair_set_keys),
     };
 
     ssh_init();

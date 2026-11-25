@@ -218,6 +218,7 @@ int ssh_dh_keypair_set_keys(struct dh_ctx *ctx, int peer,
         goto out;
     }
     OSSL_PARAM_BLD_free(param_bld);
+    param_bld = NULL;
 
     merged_params = OSSL_PARAM_merge(out_params, params);
     if (merged_params == NULL) {
@@ -236,8 +237,11 @@ int ssh_dh_keypair_set_keys(struct dh_ctx *ctx, int peer,
 
     rc = SSH_OK;
 out:
-    bignum_safe_free(priv);
-    bignum_safe_free(pub);
+    if (rc == SSH_OK) {
+        bignum_safe_free(priv);
+        bignum_safe_free(pub);
+    }
+    OSSL_PARAM_BLD_free(param_bld);
     EVP_PKEY_CTX_free(evp_ctx);
     OSSL_PARAM_free(out_params);
     OSSL_PARAM_free(params);
