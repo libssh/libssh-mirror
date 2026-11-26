@@ -182,9 +182,12 @@ static void torture_ssh_set_counters_traffic(void **state)
     assert_int_equal(rc, SSH_OK);
 
     /* Poll until client disconnects */
-    do {
+    while (ssh_is_connected(server)) {
         event_rc = ssh_event_dopoll(event, 100);
-    } while (event_rc == SSH_OK);
+        if (event_rc == SSH_ERROR) {
+            break;
+        }
+    }
 
     rc = pthread_join(client_pthread, NULL);
     assert_int_equal(rc, 0);
