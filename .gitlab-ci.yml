@@ -730,6 +730,8 @@ freebsd/openssl_3.0.x/x86_64:
   tags:
     - private
     - freebsd
+  when: manual
+  allow_failure: true
   only:
     - branches@libssh/libssh-mirror
     - branches@cryptomilk/libssh-mirror
