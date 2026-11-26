@@ -166,10 +166,6 @@ int ssh_dh_keypair_set_keys(struct dh_ctx *ctx, int peer,
         return SSH_ERROR;
     }
 
-    if (priv) {
-        bignum_safe_free(ctx->keypair[peer].priv_key);
-        ctx->keypair[peer].priv_key = priv;
-    }
     if (pub) {
         int rc;
         bignum one = bignum_new();
@@ -196,7 +192,13 @@ int ssh_dh_keypair_set_keys(struct dh_ctx *ctx, int peer,
         }
         bignum_safe_free(one);
         bignum_safe_free(pmin1);
+    }
 
+    if (priv) {
+        bignum_safe_free(ctx->keypair[peer].priv_key);
+        ctx->keypair[peer].priv_key = priv;
+    }
+    if (pub) {
         bignum_safe_free(ctx->keypair[peer].pub_key);
         ctx->keypair[peer].pub_key = pub;
     }
