@@ -2727,11 +2727,10 @@ int ssh_userauth_gssapi_keyex(ssh_session session)
 
     /* Check if GSSAPI Key exchange was performed */
     if (!ssh_session_kex_is_gss(session)) {
-        ssh_set_error(session,
-                      SSH_FATAL,
-                      "Attempt to authenticate with gssapi-keyex without "
-                      "doing GSSAPI Key exchange.");
-        return SSH_ERROR;
+        SSH_LOG(SSH_LOG_INFO,
+                "Attempt to authenticate with gssapi-keyex without "
+                "doing GSSAPI Key exchange.");
+        return SSH_AUTH_DENIED;
     }
 
     if (session->gssapi == NULL) {
