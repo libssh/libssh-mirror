@@ -734,8 +734,6 @@ freebsd/openssl_3.0.x/x86_64:
   allow_failure: true
   only:
     - branches@libssh/libssh-mirror
-    - branches@cryptomilk/libssh-mirror
-    - branches@jjelen/libssh-mirror
 
 
 ###############################################################################
