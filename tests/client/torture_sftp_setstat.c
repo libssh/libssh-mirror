@@ -261,6 +261,76 @@ torture_sftp_setstat_negative(void **state)
     assert_int_equal(rc, SSH_ERROR);
 }
 
+/*fsetstat tests*/
+static void torture_sftp_fsetstat(void **state)
+{
+    struct torture_state *s = *state;
+    struct torture_sftp *t = s->ssh.tsftp;
+    const char *name = (char *)s->private_data;
+    struct sftp_attributes_struct attr = {0};
+    mode_t mode = S_IRUSR | S_IWUSR | S_IRGRP;
+    int atime = 10676, mtime = 13467;
+    sftp_file file = NULL;
+    struct stat sb;
+    int rc;
+
+    file = sftp_open(t->sftp, name, O_RDWR, 0);
+    assert_non_null(file);
+
+    attr.flags = SSH_FILEXFER_ATTR_SIZE | SSH_FILEXFER_ATTR_PERMISSIONS |
+                 SSH_FILEXFER_ATTR_ACMODTIME;
+    attr.size = 4;
+    attr.permissions = mode;
+    attr.atime = atime;
+    attr.mtime = mtime;
+
+    rc = sftp_fsetstat(file, &attr);
+    assert_int_equal(rc, SSH_OK);
+
+    rc = stat(name, &sb);
+    assert_int_equal(rc, SSH_OK);
+    assert_int_equal(sb.st_size, 4);
+    assert_int_equal(sb.st_mode & ACCESSPERMS, mode);
+    assert_int_equal(sb.st_atime, atime);
+    assert_int_equal(sb.st_mtime, mtime);
+
+    rc = sftp_close(file);
+    assert_int_equal(rc, SSH_OK);
+}
+
+static void torture_sftp_fsetstat_negative(void **state)
+{
+    struct torture_state *s = *state;
+    struct torture_sftp *t = s->ssh.tsftp;
+    const char *name = (char *)s->private_data;
+    struct sftp_attributes_struct attr = {0};
+    sftp_file file = NULL;
+    int rc;
+
+    attr.flags = SSH_FILEXFER_ATTR_SIZE;
+    attr.size = 4;
+
+    /* testing null file */
+    rc = sftp_fsetstat(NULL, &attr);
+    assert_int_equal(rc, SSH_ERROR);
+
+    file = sftp_open(t->sftp, name, O_RDONLY, 0);
+    assert_non_null(file);
+
+    /* testing null attributes, which must not leave an older error */
+    sftp_set_error(t->sftp, SSH_FX_OK);
+    rc = sftp_fsetstat(file, NULL);
+    assert_int_equal(rc, SSH_ERROR);
+    assert_int_equal(sftp_get_error(t->sftp), SSH_FX_BAD_MESSAGE);
+
+    /* a file opened for reading cannot be truncated */
+    rc = sftp_fsetstat(file, &attr);
+    assert_int_equal(rc, SSH_ERROR);
+
+    rc = sftp_close(file);
+    assert_int_equal(rc, SSH_OK);
+}
+
 /*lsetstat tests*/
 static void
 torture_sftp_lsetstat_chown(void **state)
@@ -361,6 +431,12 @@ torture_run_tests(void)
                                         session_setup_setstat,
                                         session_teardown),
         cmocka_unit_test_setup_teardown(torture_sftp_setstat_negative,
+                                        session_setup_setstat,
+                                        session_teardown),
+        cmocka_unit_test_setup_teardown(torture_sftp_fsetstat,
+                                        session_setup_setstat,
+                                        session_teardown),
+        cmocka_unit_test_setup_teardown(torture_sftp_fsetstat_negative,
                                         session_setup_setstat,
                                         session_teardown),
         cmocka_unit_test_setup_teardown(torture_sftp_lsetstat_utimes,

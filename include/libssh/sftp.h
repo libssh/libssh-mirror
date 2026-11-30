@@ -1167,6 +1167,28 @@ LIBSSH_API int sftp_rename(sftp_session sftp, const char *original, const  char 
 LIBSSH_API int sftp_setstat(sftp_session sftp, const char *file, sftp_attributes attr);
 
 /**
+ * @brief Change the file attributes of an open file or directory.
+ *
+ * Like sftp_setstat(), but for the file or directory behind an open handle,
+ * so the attributes reach it even if its name has been changed since it was
+ * opened.
+ *
+ * Note, that this function can only set time values using 32 bit values due to
+ * the restrictions in the SFTP protocol version 3 implemented by libssh.
+ *
+ * @param file          The open sftp file handle.
+ *
+ * @param attr          The file attributes structure with the attributes set
+ *                      which should be changed.
+ *
+ * @return              0 on success, < 0 on error with ssh and sftp error set.
+ *
+ * @see sftp_setstat()
+ * @see sftp_get_error()
+ */
+LIBSSH_API int sftp_fsetstat(sftp_file file, sftp_attributes attr);
+
+/**
  * @brief This request is like setstat (excluding mode and size) but sets file
  * attributes on symlinks themselves.
  *
