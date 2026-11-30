@@ -674,9 +674,13 @@ static void torture_server_sftp_open_read_write(void **state)
     new_file = sftp_open(sftp, tmp_file, O_WRONLY | O_APPEND, 0);
     assert_non_null(new_file);
 
-    /* fstat is not implemented */
+    /* fstat works on the open handle */
     a = sftp_fstat(new_file);
-    assert_null(a);
+    assert_non_null(a);
+    assert_int_equal(a->permissions, S_IFREG | 0751);
+    assert_int_equal(a->size, sizeof(data));
+    assert_int_equal(a->type, SSH_FILEXFER_TYPE_REGULAR);
+    sftp_attributes_free(a);
 
     /* Write should work ok */
     write_len = sftp_write(new_file, data, sizeof(data));
@@ -1557,6 +1561,181 @@ static void torture_server_sftp_payload_overrun(void **state)
     free(handle);
 }
 
+static void torture_server_sftp_fstat_fsetstat(void **state)
+{
+    struct test_server_st *tss = *state;
+    struct torture_state *s = NULL;
+    struct torture_sftp *tsftp = NULL;
+    struct sftp_attributes_struct attr = {0};
+    sftp_attributes fattr = NULL;
+    sftp_session sftp = NULL;
+    sftp_file file = NULL;
+    char name[128] = {0};
+    const char data[] = "0123456789";
+    mode_t mode = S_IRUSR | S_IWUSR | S_IRGRP;
+    ssize_t len;
+    int rc;
+
+    assert_non_null(tss);
+    s = tss->state;
+    assert_non_null(s);
+    tsftp = s->ssh.tsftp;
+    assert_non_null(tsftp);
+    sftp = tsftp->sftp;
+    assert_non_null(sftp);
+
+    snprintf(name, sizeof(name), "%s/server_fsetstat_test", tsftp->testdir);
+    file = sftp_open(sftp, name, O_RDWR | O_CREAT, 0700);
+    assert_non_null(file);
+    len = sftp_write(file, data, strlen(data));
+    assert_int_equal(len, strlen(data));
+
+    /* FSTAT */
+    fattr = sftp_fstat(file);
+    assert_non_null(fattr);
+    assert_int_equal(fattr->size, strlen(data));
+    assert_int_equal(fattr->permissions, S_IFREG | 0700);
+    sftp_attributes_free(fattr);
+
+    /* FSETSTAT changes the open file */
+    attr.flags = SSH_FILEXFER_ATTR_SIZE | SSH_FILEXFER_ATTR_PERMISSIONS |
+                 SSH_FILEXFER_ATTR_ACMODTIME;
+    attr.size = 4;
+    attr.permissions = mode;
+    attr.atime = 10676;
+    attr.mtime = 13467;
+    rc = sftp_fsetstat(file, &attr);
+    assert_int_equal(rc, SSH_OK);
+
+    fattr = sftp_fstat(file);
+    assert_non_null(fattr);
+    assert_int_equal(fattr->size, 4);
+    assert_int_equal(fattr->permissions, S_IFREG | mode);
+    assert_int_equal(fattr->atime, 10676);
+    assert_int_equal(fattr->mtime, 13467);
+    sftp_attributes_free(fattr);
+
+    /* The file type bits in the permissions field are ignored */
+    attr.flags = SSH_FILEXFER_ATTR_PERMISSIONS;
+    attr.permissions = S_IFREG | 0600;
+    rc = sftp_fsetstat(file, &attr);
+    assert_int_equal(rc, SSH_OK);
+
+    fattr = sftp_fstat(file);
+    assert_non_null(fattr);
+    assert_int_equal(fattr->permissions, S_IFREG | 0600);
+    sftp_attributes_free(fattr);
+
+    rc = sftp_close(file);
+    assert_int_equal(rc, SSH_OK);
+    sftp_unlink(sftp, name);
+}
+
+/* FSTAT and FSETSTAT on a directory handle */
+static void torture_server_sftp_fstat_fsetstat_dir(void **state)
+{
+    struct test_server_st *tss = *state;
+    struct torture_state *s = NULL;
+    struct torture_sftp *tsftp = NULL;
+    struct sftp_attributes_struct attr = {0};
+    struct sftp_file_struct dir_file = {0};
+    sftp_attributes fattr = NULL;
+    sftp_session sftp = NULL;
+    sftp_dir dir = NULL;
+    int rc;
+
+    assert_non_null(tss);
+    s = tss->state;
+    assert_non_null(s);
+    tsftp = s->ssh.tsftp;
+    assert_non_null(tsftp);
+    sftp = tsftp->sftp;
+    assert_non_null(sftp);
+
+    dir = sftp_opendir(sftp, tsftp->testdir);
+    assert_non_null(dir);
+
+    /* The client API has no fstat for directories, but the request only
+     * needs the handle */
+    dir_file.sftp = sftp;
+    dir_file.handle = dir->handle;
+
+    fattr = sftp_fstat(&dir_file);
+    assert_non_null(fattr);
+    assert_int_equal(fattr->type, SSH_FILEXFER_TYPE_DIRECTORY);
+    sftp_attributes_free(fattr);
+
+    attr.flags = SSH_FILEXFER_ATTR_ACMODTIME;
+    attr.atime = 10676;
+    attr.mtime = 13467;
+    rc = sftp_fsetstat(&dir_file, &attr);
+    assert_int_equal(rc, SSH_OK);
+
+    fattr = sftp_fstat(&dir_file);
+    assert_non_null(fattr);
+    assert_int_equal(fattr->mtime, 13467);
+    sftp_attributes_free(fattr);
+
+    rc = sftp_closedir(dir);
+    assert_int_equal(rc, SSH_OK);
+}
+
+/* FSTAT and FSETSTAT with a handle the server does not know, and FSETSTAT
+ * that the open mode does not allow */
+static void torture_server_sftp_fstat_fsetstat_negative(void **state)
+{
+    struct test_server_st *tss = *state;
+    struct torture_state *s = NULL;
+    struct torture_sftp *tsftp = NULL;
+    struct sftp_attributes_struct attr = {0};
+    struct sftp_file_struct bad_file = {0};
+    sftp_attributes fattr = NULL;
+    sftp_session sftp = NULL;
+    sftp_file file = NULL;
+    char name[128] = {0};
+    int rc;
+
+    assert_non_null(tss);
+    s = tss->state;
+    assert_non_null(s);
+    tsftp = s->ssh.tsftp;
+    assert_non_null(tsftp);
+    sftp = tsftp->sftp;
+    assert_non_null(sftp);
+
+    attr.flags = SSH_FILEXFER_ATTR_SIZE;
+    attr.size = 4;
+
+    bad_file.sftp = sftp;
+    bad_file.handle = ssh_string_from_char("no such handle");
+    assert_non_null(bad_file.handle);
+
+    fattr = sftp_fstat(&bad_file);
+    assert_null(fattr);
+    assert_int_equal(sftp_get_error(sftp), SSH_FX_INVALID_HANDLE);
+
+    rc = sftp_fsetstat(&bad_file, &attr);
+    assert_int_equal(rc, SSH_ERROR);
+    assert_int_equal(sftp_get_error(sftp), SSH_FX_INVALID_HANDLE);
+
+    SSH_STRING_FREE(bad_file.handle);
+
+    /* A file opened only for reading cannot be truncated */
+    snprintf(name, sizeof(name), "%s/server_fsetstat_ro", tsftp->testdir);
+    file = sftp_open(sftp, name, O_WRONLY | O_CREAT, 0600);
+    assert_non_null(file);
+    rc = sftp_close(file);
+    assert_int_equal(rc, SSH_OK);
+
+    file = sftp_open(sftp, name, O_RDONLY, 0);
+    assert_non_null(file);
+    rc = sftp_fsetstat(file, &attr);
+    assert_int_equal(rc, SSH_ERROR);
+    rc = sftp_close(file);
+    assert_int_equal(rc, SSH_OK);
+    sftp_unlink(sftp, name);
+}
+
 static void torture_server_sftp_after_channel_close(void **state)
 {
     struct test_server_st *tss = *state;
@@ -1919,6 +2098,16 @@ int torture_run_tests(void) {
         cmocka_unit_test_setup_teardown(torture_server_sftp_after_channel_close,
                                         session_setup_sftp,
                                         session_teardown),
+        cmocka_unit_test_setup_teardown(torture_server_sftp_fstat_fsetstat,
+                                        session_setup_sftp,
+                                        session_teardown),
+        cmocka_unit_test_setup_teardown(torture_server_sftp_fstat_fsetstat_dir,
+                                        session_setup_sftp,
+                                        session_teardown),
+        cmocka_unit_test_setup_teardown(
+            torture_server_sftp_fstat_fsetstat_negative,
+            session_setup_sftp,
+            session_teardown),
         cmocka_unit_test_setup_teardown(torture_sftp_users_groups_by_id_basic,
                                         session_setup_sftp,
                                         session_teardown),

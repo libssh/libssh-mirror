@@ -1471,6 +1471,8 @@ SSH_SFTP_CALLBACK(process_symlink);
 SSH_SFTP_CALLBACK(process_remove);
 SSH_SFTP_CALLBACK(process_extended_statvfs);
 SSH_SFTP_CALLBACK(process_setstat);
+SSH_SFTP_CALLBACK(process_fstat);
+SSH_SFTP_CALLBACK(process_fsetstat);
 
 const struct sftp_message_handler message_handlers[] = {
     {"open", NULL, SSH_FXP_OPEN, process_open},
@@ -1478,9 +1480,9 @@ const struct sftp_message_handler message_handlers[] = {
     {"read", NULL, SSH_FXP_READ, process_read},
     {"write", NULL, SSH_FXP_WRITE, process_write},
     {"lstat", NULL, SSH_FXP_LSTAT, process_lstat},
-    {"fstat", NULL, SSH_FXP_FSTAT, process_unsupported},
+    {"fstat", NULL, SSH_FXP_FSTAT, process_fstat},
     {"setstat", NULL, SSH_FXP_SETSTAT, process_setstat},
-    {"fsetstat", NULL, SSH_FXP_FSETSTAT, process_unsupported},
+    {"fsetstat", NULL, SSH_FXP_FSETSTAT, process_fsetstat},
     {"opendir", NULL, SSH_FXP_OPENDIR, process_opendir},
     {"readdir", NULL, SSH_FXP_READDIR, process_readdir},
     {"remove", NULL, SSH_FXP_REMOVE, process_remove},
@@ -2220,6 +2222,148 @@ process_setstat(sftp_client_message client_msg)
             return SSH_OK;
         }
 #endif
+    }
+
+    sftp_reply_status(client_msg, status, NULL);
+    return SSH_OK;
+}
+
+/* The descriptor behind an open file or directory handle, or -1 */
+static int handle_to_fd(struct sftp_handle *h)
+{
+    if (h == NULL) {
+        return -1;
+    }
+    if (h->type == SFTP_FILE_HANDLE) {
+        return h->fd;
+    }
+    if (h->type == SFTP_DIR_HANDLE && h->dirp != NULL) {
+        return dirfd(h->dirp);
+    }
+    return -1;
+}
+
+static int process_fstat(sftp_client_message client_msg)
+{
+    struct sftp_handle *h = NULL;
+    struct sftp_attributes_struct attr = {0};
+    struct stat st;
+    int fd;
+    int rv;
+
+    h = sftp_handle(client_msg->sftp, client_msg->handle);
+    fd = handle_to_fd(h);
+    if (fd < 0) {
+        SSH_LOG(SSH_LOG_PROTOCOL, "invalid handle in fstat");
+        sftp_reply_status(client_msg, SSH_FX_INVALID_HANDLE, NULL);
+        return SSH_OK;
+    }
+
+    SSH_LOG(SSH_LOG_PROTOCOL, "Processing fstat");
+
+    rv = fstat(fd, &st);
+    if (rv < 0) {
+        int saved_errno = errno;
+        SSH_LOG_STRERROR(SSH_LOG_PROTOCOL, saved_errno, "fstat failed: %s");
+        sftp_reply_status(client_msg,
+                          unix_errno_to_ssh_stat(saved_errno),
+                          NULL);
+        return SSH_OK;
+    }
+
+    stat_to_filexfer_attrib(&st, &attr);
+    sftp_reply_attr(client_msg, &attr);
+    return SSH_OK;
+}
+
+/* Like SETSTAT, through the open handle, as OpenSSH's sftp-server does: the
+ * attributes reach the file that was opened even if its name has been
+ * replaced since. OpenSSH's sftp and scp send this after an upload. */
+static int process_fsetstat(sftp_client_message client_msg)
+{
+    struct sftp_handle *h = NULL;
+    uint32_t msg_flags;
+    int status = SSH_FX_OK;
+    int fd;
+    int rv;
+
+    if (client_msg->attr == NULL) {
+        SSH_LOG(SSH_LOG_PROTOCOL, "fsetstat without attributes");
+        sftp_reply_status(client_msg, SSH_FX_BAD_MESSAGE, "Missing attributes");
+        return SSH_OK;
+    }
+    msg_flags = client_msg->attr->flags;
+
+    h = sftp_handle(client_msg->sftp, client_msg->handle);
+    fd = handle_to_fd(h);
+    if (fd < 0) {
+        SSH_LOG(SSH_LOG_PROTOCOL, "invalid handle in fsetstat");
+        sftp_reply_status(client_msg, SSH_FX_INVALID_HANDLE, NULL);
+        return SSH_OK;
+    }
+
+    SSH_LOG(SSH_LOG_PROTOCOL, "Processing fsetstat");
+
+    if (msg_flags & SSH_FILEXFER_ATTR_SIZE) {
+        rv = ftruncate(fd, client_msg->attr->size);
+        if (rv < 0) {
+            int saved_errno = errno;
+            SSH_LOG_STRERROR(SSH_LOG_PROTOCOL,
+                             saved_errno,
+                             "changing size failed: %s");
+            status = unix_errno_to_ssh_stat(saved_errno);
+            sftp_reply_status(client_msg, status, NULL);
+            return SSH_OK;
+        }
+    }
+
+    if (msg_flags & SSH_FILEXFER_ATTR_UIDGID) {
+        rv = fchown(fd, client_msg->attr->uid, client_msg->attr->gid);
+        if (rv < 0) {
+            int saved_errno = errno;
+            SSH_LOG_STRERROR(SSH_LOG_PROTOCOL,
+                             saved_errno,
+                             "fchown failed: %s");
+            status = unix_errno_to_ssh_stat(saved_errno);
+            sftp_reply_status(client_msg, status, NULL);
+            return SSH_OK;
+        }
+    }
+
+    /* After the ownership, as changing it may clear the setuid and setgid
+     * bits. The permissions field also carries the file type bits, which
+     * fchmod() must not get. */
+    if (msg_flags & SSH_FILEXFER_ATTR_PERMISSIONS) {
+        rv = fchmod(fd, client_msg->attr->permissions & 07777);
+        if (rv < 0) {
+            int saved_errno = errno;
+            SSH_LOG_STRERROR(SSH_LOG_PROTOCOL,
+                             saved_errno,
+                             "fchmod failed: %s");
+            status = unix_errno_to_ssh_stat(saved_errno);
+            sftp_reply_status(client_msg, status, NULL);
+            return SSH_OK;
+        }
+    }
+
+    if (msg_flags & SSH_FILEXFER_ATTR_ACMODTIME) {
+        struct timespec ts[2];
+
+        ts[0].tv_sec = client_msg->attr->atime;
+        ts[0].tv_nsec = 0;
+        ts[1].tv_sec = client_msg->attr->mtime;
+        ts[1].tv_nsec = 0;
+
+        rv = futimens(fd, ts);
+        if (rv < 0) {
+            int saved_errno = errno;
+            SSH_LOG_STRERROR(SSH_LOG_PROTOCOL,
+                             saved_errno,
+                             "futimens failed: %s");
+            status = unix_errno_to_ssh_stat(saved_errno);
+            sftp_reply_status(client_msg, status, NULL);
+            return SSH_OK;
+        }
     }
 
     sftp_reply_status(client_msg, status, NULL);
