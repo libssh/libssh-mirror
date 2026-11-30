@@ -151,11 +151,16 @@ auth_gssapi_mic(ssh_session session,
                 UNUSED_PARAM(const char *principal),
                 void *userdata)
 {
-    OM_uint32 min_stat;
-    ssh_gssapi_creds creds = ssh_gssapi_get_creds(session);
+    OM_uint32 maj_stat, min_stat;
+    ssh_gssapi_creds creds = NULL;
+    gss_cred_id_t gssapi_creds = NULL;
+
+    creds = ssh_gssapi_get_creds(session);
     assert_non_null(creds);
 
-    gss_release_cred(&min_stat, creds);
+    gssapi_creds = (gss_cred_id_t)creds;
+    maj_stat = gss_release_cred(&min_stat, &gssapi_creds);
+    assert_int_equal(maj_stat, GSS_S_COMPLETE);
 
     return SSH_AUTH_SUCCESS;
 }
