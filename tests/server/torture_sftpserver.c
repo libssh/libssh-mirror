@@ -37,6 +37,7 @@
 #endif
 
 #include "libssh/buffer.h"
+#include "libssh/bytearray.h"
 #include "libssh/libssh.h"
 #include "libssh/priv.h"
 #include "libssh/session.h"
@@ -1751,6 +1752,193 @@ static void torture_server_sftp_fstat_fsetstat_negative(void **state)
     sftp_unlink(sftp, name);
 }
 
+/* Append one SSH_FXP_REALPATH request for path with the given id */
+static void
+append_realpath_request(ssh_buffer buffer, uint32_t id, const char *path)
+{
+    uint32_t path_len = (uint32_t)strlen(path);
+    int rc;
+
+    /* length, type, id, path */
+    rc = ssh_buffer_pack(buffer,
+                         "dbds",
+                         (uint32_t)(1 + 4 + 4 + path_len),
+                         SSH_FXP_REALPATH,
+                         id,
+                         path);
+    assert_int_equal(rc, SSH_OK);
+}
+
+/* Read replies from the channel until the reply to wait_id has arrived,
+ * counting the replies to id1 and to id2 on the way */
+static void read_replies_until(ssh_channel channel,
+                               uint32_t wait_id,
+                               uint32_t id1,
+                               uint32_t id2,
+                               int *count1,
+                               int *count2)
+{
+    uint8_t buf[4096];
+    uint32_t have = 0;
+    bool done = false;
+
+    *count1 = 0;
+    *count2 = 0;
+
+    while (!done) {
+        int n = ssh_channel_read_timeout(channel,
+                                         buf + have,
+                                         sizeof(buf) - have,
+                                         0,
+                                         5000);
+        assert_true(n > 0);
+        have += n;
+
+        /* Every complete reply: uint32 length, byte type, uint32 id */
+        while (have >= 9) {
+            uint32_t plen = PULL_BE_U32(buf, 0);
+            uint32_t rid = PULL_BE_U32(buf, 5);
+
+            assert_true(plen + 4 <= sizeof(buf));
+            if (have < plen + 4) {
+                break;
+            }
+            if (rid == id1) {
+                (*count1)++;
+            } else if (rid == id2) {
+                (*count2)++;
+            }
+            if (rid == wait_id) {
+                done = true;
+            }
+            memmove(buf, buf + plen + 4, have - (plen + 4));
+            have -= plen + 4;
+        }
+    }
+    assert_int_equal(have, 0);
+}
+
+/* A CHANNEL_DATA message may end in the middle of an SFTP request. The
+ * requests before it must be answered exactly once, not again once the
+ * rest of the incomplete one arrives (#574). */
+static void torture_server_sftp_request_split_across_data(void **state)
+{
+    struct test_server_st *tss = *state;
+    struct torture_state *s = NULL;
+    struct torture_sftp *tsftp = NULL;
+    sftp_session sftp = NULL;
+    ssh_buffer buffer = NULL;
+    uint32_t id1, id2, split;
+    int count1, count2;
+    int rc;
+
+    assert_non_null(tss);
+
+    s = tss->state;
+    assert_non_null(s);
+
+    tsftp = s->ssh.tsftp;
+    assert_non_null(tsftp);
+
+    sftp = tsftp->sftp;
+    assert_non_null(sftp);
+
+    buffer = ssh_buffer_new();
+    assert_non_null(buffer);
+
+    rc = sftp_get_new_id(sftp, &id1);
+    assert_int_equal(rc, SSH_OK);
+    append_realpath_request(buffer, id1, ".");
+    rc = sftp_get_new_id(sftp, &id2);
+    assert_int_equal(rc, SSH_OK);
+    append_realpath_request(buffer, id2, ".");
+
+    /* The first request whole and the second one cut in the middle of
+     * its path, in one CHANNEL_DATA message ... */
+    split = ssh_buffer_get_len(buffer) - 1;
+    rc = ssh_channel_write(sftp->channel, ssh_buffer_get(buffer), split);
+    assert_int_equal(rc, (int)split);
+
+    /* ... the first one is answered, and the second one is not yet */
+    read_replies_until(sftp->channel, id1, id1, id2, &count1, &count2);
+    assert_int_equal(count1, 1);
+    assert_int_equal(count2, 0);
+
+    /* The rest of the second one in another message */
+    rc = ssh_channel_write(sftp->channel,
+                           (uint8_t *)ssh_buffer_get(buffer) + split,
+                           1);
+    assert_int_equal(rc, 1);
+
+    /* Now the second one is answered, and the first one not again. The
+     * server answers in order, so a repeated reply to the first one would
+     * arrive before the reply to the second one. */
+    read_replies_until(sftp->channel, id2, id1, id2, &count1, &count2);
+    assert_int_equal(count1, 0);
+    assert_int_equal(count2, 1);
+
+    SSH_BUFFER_FREE(buffer);
+}
+
+/* Send a request header announcing packet_len bytes and check that the
+ * server ends the channel without a reply */
+static void assert_request_length_rejected(void **state, uint32_t packet_len)
+{
+    struct test_server_st *tss = *state;
+    struct torture_state *s = NULL;
+    struct torture_sftp *tsftp = NULL;
+    sftp_session sftp = NULL;
+    ssh_buffer buffer = NULL;
+    uint8_t buf[64];
+    uint32_t id;
+    int i, n;
+    int rc;
+
+    assert_non_null(tss);
+
+    s = tss->state;
+    assert_non_null(s);
+
+    tsftp = s->ssh.tsftp;
+    assert_non_null(tsftp);
+
+    sftp = tsftp->sftp;
+    assert_non_null(sftp);
+
+    buffer = ssh_buffer_new();
+    assert_non_null(buffer);
+
+    rc = sftp_get_new_id(sftp, &id);
+    assert_int_equal(rc, SSH_OK);
+    rc = ssh_buffer_pack(buffer, "dbd", packet_len, SSH_FXP_REALPATH, id);
+    assert_int_equal(rc, SSH_OK);
+    rc = ssh_channel_write(sftp->channel,
+                           ssh_buffer_get(buffer),
+                           ssh_buffer_get_len(buffer));
+    assert_int_equal(rc, (int)ssh_buffer_get_len(buffer));
+    SSH_BUFFER_FREE(buffer);
+
+    /* No reply, the server ends the channel */
+    for (i = 0; i < 10 && !ssh_channel_is_eof(sftp->channel); i++) {
+        n = ssh_channel_read_timeout(sftp->channel, buf, sizeof(buf), 0, 500);
+        assert_true(n <= 0);
+    }
+    assert_true(ssh_channel_is_eof(sftp->channel));
+}
+
+/* A request longer than the server can process closes the channel instead
+ * of leaving the server waiting for the rest */
+static void torture_server_sftp_request_too_long(void **state)
+{
+    assert_request_length_rejected(state, MAX_PACKET_LEN + 1);
+}
+
+/* A request without even a type byte closes the channel */
+static void torture_server_sftp_request_zero_length(void **state)
+{
+    assert_request_length_rejected(state, 0);
+}
+
 static void torture_server_sftp_after_channel_close(void **state)
 {
     struct test_server_st *tss = *state;
@@ -2123,6 +2311,16 @@ int torture_run_tests(void) {
             torture_server_sftp_fstat_fsetstat_negative,
             session_setup_sftp,
             session_teardown),
+        cmocka_unit_test_setup_teardown(
+            torture_server_sftp_request_split_across_data,
+            session_setup_sftp,
+            session_teardown),
+        cmocka_unit_test_setup_teardown(torture_server_sftp_request_too_long,
+                                        session_setup_sftp,
+                                        session_teardown),
+        cmocka_unit_test_setup_teardown(torture_server_sftp_request_zero_length,
+                                        session_setup_sftp,
+                                        session_teardown),
         cmocka_unit_test_setup_teardown(torture_sftp_users_groups_by_id_basic,
                                         session_setup_sftp,
                                         session_teardown),

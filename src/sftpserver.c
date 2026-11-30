@@ -47,14 +47,15 @@
 #include <sys/types.h>
 #include <time.h>
 
+#include "libssh/buffer.h"
+#include "libssh/bytearray.h"
 #include "libssh/libssh.h"
+#include "libssh/misc.h"
+#include "libssh/priv.h"
 #include "libssh/sftp.h"
 #include "libssh/sftp_priv.h"
 #include "libssh/sftpserver.h"
 #include "libssh/ssh2.h"
-#include "libssh/priv.h"
-#include "libssh/buffer.h"
-#include "libssh/misc.h"
 
 #define SFTP_HANDLES 256
 
@@ -2685,10 +2686,35 @@ sftp_channel_default_data_callback(UNUSED_PARAM(ssh_session session),
     sftp = *sftpp;
 
     do {
-        int decode_len =
+        uint32_t packet_len;
+        int decode_len;
+
+        /* The channel data may end in the middle of a request. Leave the
+         * incomplete rest in the channel buffer until more data arrives,
+         * and report only the requests processed so far as consumed.
+         * Returning an error here would make the channel hand the already
+         * processed requests to this callback again with the next data. */
+        if (undecoded_len < sizeof(uint32_t)) {
+            return (int)(len - undecoded_len);
+        }
+        packet_len = PULL_BE_U32(data, 0);
+        if (packet_len == 0 || packet_len > MAX_PACKET_LEN) {
+            /* Every request has at least its type byte, and a request
+             * longer than MAX_PACKET_LEN cannot be processed */
+            SSH_LOG(SSH_LOG_WARNING,
+                    "Invalid SFTP request length: %" PRIu32 " bytes",
+                    packet_len);
+            goto error;
+        }
+        if (packet_len > undecoded_len - sizeof(uint32_t)) {
+            return (int)(len - undecoded_len);
+        }
+
+        decode_len =
             sftp_decode_channel_data_to_packet(sftp, data, undecoded_len);
         if (decode_len == SSH_ERROR) {
-            return SSH_ERROR;
+            SSH_LOG(SSH_LOG_WARNING, "Failed to decode the SFTP request");
+            goto error;
         }
 
         msg = sftp_get_client_message_from_packet(sftp);
@@ -2696,10 +2722,7 @@ sftp_channel_default_data_callback(UNUSED_PARAM(ssh_session session),
         sftp_client_message_free(msg);
         if (rc != SSH_OK) {
             SSH_LOG(SSH_LOG_PROTOCOL, "process sftp failed!");
-            ssh_channel_send_eof(sftp->channel);
-            ssh_channel_close(sftp->channel);
-            // Leave freeing resources on caller
-            return rc;
+            goto error;
         }
 
         undecoded_len -= decode_len;
@@ -2707,6 +2730,12 @@ sftp_channel_default_data_callback(UNUSED_PARAM(ssh_session session),
     } while (undecoded_len > 0);
 
     return len;
+
+error:
+    ssh_channel_send_eof(sftp->channel);
+    ssh_channel_close(sftp->channel);
+    /* Leave freeing resources on caller */
+    return SSH_ERROR;
 }
 #else
 /* Not available on Windows for now */
