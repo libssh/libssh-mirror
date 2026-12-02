@@ -55,7 +55,7 @@ workflow:
       make -j$(nproc) install
   # Do not use after_script as it does not make the targets fail
   tags:
-    - saas-linux-small-amd64
+    - saas-linux-medium-amd64
   only:
     - merge_requests
     - branches
@@ -523,7 +523,7 @@ fedora/mingw32:
       --print-current --print-fixed
 
   tags:
-    - saas-linux-small-amd64
+    - saas-linux-medium-amd64
   except:
     - tags
   only:
@@ -598,7 +598,7 @@ fedora/abidiff:
     - ls -l ${INSTALL_DIR2}/lib*/
     - ./.gitlab-ci/checkabi.sh ${INSTALL_DIR1} ${INSTALL_DIR2}
   tags:
-    - saas-linux-small-amd64
+    - saas-linux-medium-amd64
   except:
     - tags
   only:
@@ -825,7 +825,7 @@ coverity:
       --form description="CI build"
       https://scan.coverity.com/builds?project=$COVERITY_SCAN_PROJECT_NAME
   tags:
-    - saas-linux-small-amd64
+    - saas-linux-medium-amd64
   only:
     refs:
       - master
@@ -907,4 +907,4 @@ clusterfuzzlite:
     paths:
       - artifacts/
   tags:
-    - saas-linux-small-amd64
+    - saas-linux-medium-amd64
