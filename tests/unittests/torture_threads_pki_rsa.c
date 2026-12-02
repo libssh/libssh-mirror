@@ -607,27 +607,11 @@ static void *thread_pki_rsa_generate_key(void *threadid)
     SSH_KEY_FREE(key);
     SSH_KEY_FREE(pubkey);
 
-    size = 4096;
-    rc = ssh_pki_ctx_options_set(ctx, SSH_PKI_OPTION_RSA_KEY_SIZE, &size);
-    assert_return_code(rc, errno);
-
-    rc = ssh_pki_generate_key(SSH_KEYTYPE_RSA, ctx, &key);
-    assert_ssh_return_code(session, rc);
-    assert_non_null(key);
-
-    rc = ssh_pki_export_privkey_to_pubkey(key, &pubkey);
-    assert_int_equal(rc, SSH_OK);
-    assert_non_null(pubkey);
-
-    sign = pki_do_sign(key, RSA_HASH, 20, SSH_DIGEST_SHA256);
-    assert_non_null(sign);
-
-    rc = ssh_pki_signature_verify(session, sign, pubkey, RSA_HASH, 20);
-    assert_true(rc == SSH_OK);
-
-    ssh_signature_free(sign);
-    SSH_KEY_FREE(key);
-    SSH_KEY_FREE(pubkey);
+    /*
+     * Larger keys are covered by the single-threaded torture_pki_rsa. Here
+     * the 4096 bit key generation took most of the run time, which made this
+     * test time out under valgrind with the slower crypto backends.
+     */
 
     SSH_PKI_CTX_FREE(ctx);
     ssh_free(session);
