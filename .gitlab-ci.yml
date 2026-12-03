@@ -9,9 +9,8 @@ variables:
   TUMBLEWEED_BUILD: buildenv-tumbleweed
   UBUNTU_BUILD: buildenv-ubuntu
   ALPINE_BUILD: buildenv-alpine
-  # Run the tests in parallel. They mostly wait for each other (sshd, sockets),
-  # so this can be more than the number of CPUs of the runner.
   CTEST_PARALLEL_LEVEL: 4
+  CTEST_OUTPUT_ON_FAILURE: 1
 
 stages:
   - review
@@ -76,7 +75,7 @@ workflow:
   script:
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
     # Do not use after_script as it does not make the targets fail
 
 .fedora:
@@ -95,7 +94,7 @@ workflow:
         -DCMAKE_MODULE_LINKER_FLAGS="-fuse-ld=mold"
         $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure -E "^torture_gssapi_key_exchange_null$"
+      ctest -E "^torture_gssapi_key_exchange_null$"
 
 .centos:
   extends: .tests
@@ -125,7 +124,7 @@ workflow:
       -DWITH_FIDO2=ON
       -DUNIT_TESTING=ON .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure -E torture_rand
+      ctest -E torture_rand
 
 .fips:
   extends: .tests
@@ -194,7 +193,7 @@ centos10s/openssl_3.5.x/x86_64:
   script:
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 centos10s/openssl_3.5.x/x86_64/fips:
   extends: .fips
@@ -205,7 +204,7 @@ centos10s/openssl_3.5.x/x86_64/fips:
   script:
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      OPENSSL_FORCE_FIPS_MODE=1 ctest --output-on-failure
+      OPENSSL_FORCE_FIPS_MODE=1 ctest
 
 centos9s/openssl_3.5.x/x86_64:
   extends: .centos9
@@ -214,7 +213,7 @@ centos9s/openssl_3.5.x/x86_64:
   script:
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 centos9s/mbedtls_2.x/x86_64:
   image: $CI_REGISTRY/$BUILD_IMAGES_PROJECT:$CENTOS9_BUILD
@@ -232,7 +231,7 @@ centos9s/openssl_3.5.x/x86_64/fips:
     # by OpenSSH in FIPS mode in RHEL 9
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      OPENSSL_FORCE_FIPS_MODE=1 ctest --output-on-failure -E "^torture_gssapi_key_exchange.*"
+      OPENSSL_FORCE_FIPS_MODE=1 ctest -E "^torture_gssapi_key_exchange.*"
 
 centos8s/openssl_1.1.1/x86_64:
   image: $CI_REGISTRY/$BUILD_IMAGES_PROJECT:$CENTOS8_BUILD
@@ -242,7 +241,7 @@ centos8s/openssl_1.1.1/x86_64:
   script:
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 centos8s/openssl_1.1.1/x86_64/fips:
   extends: .fips
@@ -252,7 +251,7 @@ centos8s/openssl_1.1.1/x86_64/fips:
     # because gssapi-keyex is not allowed in FIPS mode in RHEL 8
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      OPENSSL_FORCE_FIPS_MODE=1 ctest --output-on-failure -E "^torture_gssapi.*key_exchange.*"
+      OPENSSL_FORCE_FIPS_MODE=1 ctest -E "^torture_gssapi.*key_exchange.*"
 
 ###############################################################################
 #                               Fedora builds                                 #
@@ -395,7 +394,7 @@ fedora/libressl/x86_64:
     - export LD_LIBRARY_PATH=/opt/libressl/lib
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 # The PKCS#11 support is turned off as it brings dozens of memory issues from
 # engine_pkcs11 or openssl itself
@@ -430,7 +429,7 @@ fedora/address-sanitizer:
       -DUNIT_TESTING=ON
       -DFUZZ_TESTING=ON .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 # This is disabled as it report OpenSSL issues
 # It also has the same issues with cwrap as AddressSanitizer
@@ -447,7 +446,7 @@ fedora/address-sanitizer:
       -DUNIT_TESTING=ON
       -DFUZZ_TESTING=ON .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 fedora/undefined-sanitizer:
   extends: .fedora
@@ -462,7 +461,7 @@ fedora/undefined-sanitizer:
       -DUNIT_TESTING=ON
       -DFUZZ_TESTING=ON .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 fedora/libgcrypt/x86_64:
   extends: .fedora
@@ -615,7 +614,7 @@ ubuntu/openssl_3.0.x/x86_64:
     # https://bugs.launchpad.net/ubuntu/+source/openssh/+bug/2134527
     - cmake $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure -E "^torture_gssapi_key_exchange_null$"
+      ctest -E "^torture_gssapi_key_exchange_null$"
 
 
 ###############################################################################
@@ -632,7 +631,7 @@ alpine/openssl_3.x/musl:
       -DWITH_PCAP=ON
       -DUNIT_TESTING=ON .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 
 ###############################################################################
@@ -662,7 +661,7 @@ tumbleweed/openssl_3.x/x86_64/gcc7:
       -DCMAKE_C_COMPILER=gcc-7 -DCMAKE_CXX_COMPILER=g++-7
       $CMAKE_OPTIONS $CMAKE_ADDITIONAL_OPTIONS .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure -E "^torture_gssapi_key_exchange_null$"
+      ctest -E "^torture_gssapi_key_exchange_null$"
 
 tumbleweed/openssl_3.x/x86/gcc7:
   extends: .tumbleweed
@@ -674,7 +673,7 @@ tumbleweed/openssl_3.x/x86/gcc7:
       -DWITH_SFTP=ON -DWITH_SERVER=ON -DWITH_ZLIB=ON -DWITH_PCAP=ON
       -DUNIT_TESTING=ON .. &&
       make -j$(nproc) &&
-      ctest --output-on-failure
+      ctest
 
 tumbleweed/openssl_3.x/x86_64/clang:
   extends: .tumbleweed
@@ -729,7 +728,7 @@ freebsd/openssl_3.0.x/x86_64:
   script:
     - cmake $CMAKE_OPTIONS .. &&
       make &&
-      ctest --output-on-failure
+      ctest
   tags:
     - private
     - freebsd
@@ -755,7 +754,7 @@ freebsd/openssl_3.0.x/x86_64:
     ErrorActionPreference: STOP
   script:
     - cmake --build .
-    - ctest --output-on-failure
+    - ctest
   tags:
     - saas-windows-medium-amd64
   only:
@@ -865,7 +864,7 @@ macos-m1:
   script:
     - cmake $CMAKE_OPTIONS .. &&
       make -j$(sysctl -n hw.logicalcpu) &&
-      ctest --output-on-failure
+      ctest
   artifacts:
     expire_in: 1 week
     when: on_failure
