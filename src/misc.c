@@ -108,6 +108,39 @@
  * @{
  */
 
+/** @internal
+ * @brief Check whether a string is a valid zone of an IPv6 address.
+ *
+ * The zone (RFC 4007, section 11.2) is either an interface name, such as
+ * "eth0", or a numeric interface index, such as "12". getaddrinfo() accepts
+ * the numeric form on all platforms, and on Windows it is the only form it
+ * accepts.
+ *
+ * @param[in] zone  The zone, without the leading '%'.
+ *
+ * @return  true if the zone is a decimal number or the name of an existing
+ *          interface, false otherwise.
+ */
+static bool ssh_is_ipv6_zone(const char *zone)
+{
+    size_t len = strlen(zone);
+    size_t digits;
+    unsigned int index;
+
+    if (len == 0) {
+        return false;
+    }
+
+    digits = strspn(zone, "0123456789");
+    if (digits == len) {
+        return true;
+    }
+
+    index = if_nametoindex(zone);
+
+    return index != 0;
+}
+
 #ifdef _WIN32
 static char *ssh_get_user_home_dir_internal(void)
 {
@@ -289,9 +322,9 @@ int ssh_is_ipaddr(const char *str)
         int sslen = sizeof(ss);
         char *network_interface = strchr(s, '%');
 
-        /* link-local (IP:v6:addr%ifname). */
+        /* link-local (IP:v6:addr%ifname or IP:v6:addr%ifindex). */
         if (network_interface != NULL) {
-            rc = if_nametoindex(network_interface + 1);
+            rc = ssh_is_ipv6_zone(network_interface + 1);
             if (rc == 0) {
                 free(s);
                 return 0;
@@ -451,9 +484,9 @@ int ssh_is_ipaddr(const char *str)
         struct in6_addr dest6;
         char *network_interface = strchr(s, '%');
 
-        /* link-local (IP:v6:addr%ifname). */
+        /* link-local (IP:v6:addr%ifname or IP:v6:addr%ifindex). */
         if (network_interface != NULL) {
-            rc = if_nametoindex(network_interface + 1);
+            rc = ssh_is_ipv6_zone(network_interface + 1);
             if (rc == 0) {
                 free(s);
                 return 0;

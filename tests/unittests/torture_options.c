@@ -160,6 +160,33 @@ static void torture_options_set_host(void **state) {
         assert_string_equal(session->opts.username, "user");
     }
 
+    /* user@IPv6%index: numeric zone (interface index) */
+    SAFE_FREE(session->opts.username);
+    rc = ssh_options_set(session, SSH_OPTIONS_HOST, "user@fe80::1%12");
+    assert_return_code(rc, errno);
+    assert_non_null(session->opts.host);
+    assert_string_equal(session->opts.host, "fe80::1%12");
+    assert_non_null(session->opts.originalhost);
+    assert_string_equal(session->opts.originalhost, "fe80::1%12");
+    assert_string_equal(session->opts.username, "user");
+
+    /* [IPv6%index] in square braces */
+    SAFE_FREE(session->opts.username);
+    rc = ssh_options_set(session, SSH_OPTIONS_HOST, "[fe80::1%12]");
+    assert_return_code(rc, errno);
+    assert_non_null(session->opts.host);
+    assert_string_equal(session->opts.host, "fe80::1%12");
+    assert_non_null(session->opts.originalhost);
+    assert_string_equal(session->opts.originalhost, "fe80::1%12");
+    assert_null(session->opts.username);
+
+    /* An empty zone is not an IP address, only originalhost is set */
+    rc = ssh_options_set(session, SSH_OPTIONS_HOST, "fe80::1%");
+    assert_return_code(rc, errno);
+    assert_null(session->opts.host);
+    assert_non_null(session->opts.originalhost);
+    assert_string_equal(session->opts.originalhost, "fe80::1%");
+
     /* IDN need to be in punycode format */
     SAFE_FREE(session->opts.username);
     rc = ssh_options_set(session, SSH_OPTIONS_HOST, "xn--bcher-kva.tld");

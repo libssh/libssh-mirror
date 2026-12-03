@@ -1361,6 +1361,17 @@ static void torture_ssh_is_ipaddr(void **state) {
     free(interf);
     free(test_interf);
 
+    /* Numeric zone (interface index), the only form Windows can connect to */
+    rc = ssh_is_ipaddr("fe80::98e1:82ff:fe8d:28b3%1");
+    assert_int_equal(rc, 1);
+    rc = ssh_is_ipaddr("fe80::1%12");
+    assert_int_equal(rc, 1);
+    /* Empty zone, or neither a number nor an interface name */
+    rc = ssh_is_ipaddr("fe80::1%");
+    assert_int_equal(rc, 0);
+    rc = ssh_is_ipaddr("fe80::1%12abc");
+    assert_int_equal(rc, 0);
+
     rc = ssh_is_ipaddr("..");
     assert_int_equal(rc, 0);
     rc = ssh_is_ipaddr(":::");

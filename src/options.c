@@ -695,10 +695,13 @@ static enum ssh_config_opcode_e ssh_opt_type_to_opcode(enum ssh_options_e type)
  *                The hostname or ip address to connect to. It can be also in
  *                the format of URI, containing also username, such as
  *                [username@]hostname. The IPv6 addresses can be enclosed
- *                within square braces, for example [::1]. The IPv4 address
- *                supports any format supported by OS. The hostname needs to be
- *                encoded to match RFC1035, so for IDN it needs to be encoded
- *                in punycode.
+ *                within square braces, for example [::1]. A link-local IPv6
+ *                address can include a zone, either an interface name or a
+ *                numeric interface index, for example fe80::1\%eth0 or
+ *                fe80::1\%2. On Windows, only the interface index can be
+ *                used to connect. The IPv4 address supports any format
+ *                supported by OS. The hostname needs to be encoded to match
+ *                RFC1035, so for IDN it needs to be encoded in punycode.
  *                (const char *).
  *
  *              - SSH_OPTIONS_PORT:
