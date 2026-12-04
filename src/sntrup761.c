@@ -39,8 +39,17 @@
 #ifndef HAVE_LIBGCRYPT
 static void crypto_random(void *ctx, size_t length, uint8_t *dst)
 {
-    int *err = ctx;
-    *err = ssh_get_random(dst, length, 1);
+    int *ok = ctx;
+
+    if (*ok != 1) {
+        memset(dst, 0, length);
+        return;
+    }
+
+    *ok = ssh_get_random(dst, (int)length, 1);
+    if (*ok != 1) {
+        memset(dst, 0, length);
+    }
 }
 #endif /* HAVE_LIBGCRYPT */
 
@@ -77,19 +86,27 @@ static int ssh_sntrup761x25519_init(ssh_session session)
                                session->next_crypto->sntrup761_privkey,
                                SNTRUP761_SECRETKEY_SIZE);
         if (err) {
-            SSH_LOG(SSH_LOG_TRACE,
-                    "Failed to generate sntrup761 key: %s",
-                    gpg_strerror(err));
+            ssh_burn(session->next_crypto->sntrup761_privkey,
+                     SNTRUP761_SECRETKEY_SIZE);
+            ssh_set_error(session,
+                          SSH_FATAL,
+                          "Failed to generate sntrup761 key: %s",
+                          gpg_strerror(err));
             return SSH_ERROR;
         }
 #else
+        int ok = 1;
+
         sntrup761_keypair(session->next_crypto->sntrup761_client_pubkey,
                           session->next_crypto->sntrup761_privkey,
-                          &rc,
+                          &ok,
                           crypto_random);
-        if (rc != 1) {
-            SSH_LOG(SSH_LOG_TRACE,
-                    "Failed to generate sntrup761 key: PRNG failure");
+        if (ok != 1) {
+            ssh_burn(session->next_crypto->sntrup761_privkey,
+                     SNTRUP761_SECRETKEY_SIZE);
+            ssh_set_error(session,
+                          SSH_FATAL,
+                          "Failed to generate sntrup761 key: PRNG failure");
             return SSH_ERROR;
         }
 #endif /* HAVE_LIBGCRYPT */
@@ -192,12 +209,17 @@ static int ssh_sntrup761x25519_build_k(ssh_session session)
     }
 #else
     if (session->server) {
+        int ok = 1;
+
         sntrup761_enc(session->next_crypto->sntrup761_ciphertext,
                       ssk,
                       session->next_crypto->sntrup761_client_pubkey,
-                      &rc,
+                      &ok,
                       crypto_random);
-        if (rc != 1) {
+        if (ok != 1) {
+            SSH_LOG(SSH_LOG_TRACE,
+                    "Failed to encapsulate sntrup761 shared secret: "
+                    "PRNG failure");
             rc = SSH_ERROR;
             goto cleanup;
         }
