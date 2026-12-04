@@ -138,6 +138,13 @@ if (WITH_SFTP)
     )
 endif (WITH_SFTP)
 
+if (HAVE_ECC AND NOT WITH_GCRYPT)
+    set(LIBSSH_UNIT_TESTS
+        ${LIBSSH_UNIT_TESTS}
+        torture_sntrup761
+    )
+endif (HAVE_ECC AND NOT WITH_GCRYPT)
+
 foreach(_UNIT_TEST ${LIBSSH_UNIT_TESTS})
     add_cmocka_test(${_UNIT_TEST}
                     SOURCES ${_UNIT_TEST}.c
