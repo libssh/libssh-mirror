@@ -19,9 +19,9 @@ the interesting functions as you go.
 
 The libssh library provides:
 
- - <strong>Key Exchange Methods</strong>: sntrup761x25519-sha512
-   (sntrup761x25519-sha512@openssh.com), mlkem768x25519-sha256,
-   mlkem768nistp256-sha256, mlkem1024nistp384-sha384, curve25519-sha256
+ - <strong>Key Exchange Methods</strong>: mlkem768x25519-sha256,
+   mlkem768nistp256-sha256, mlkem1024nistp384-sha384, sntrup761x25519-sha512
+   (sntrup761x25519-sha512@openssh.com), curve25519-sha256
    (curve25519-sha256@libssh.org), ecdh-sha2-nistp256, ecdh-sha2-nistp384,
    ecdh-sha2-nistp521, diffie-hellman-group-exchange-sha256,
    diffie-hellman-group-exchange-sha1, diffie-hellman-group18-sha512,
@@ -30,26 +30,29 @@ The libssh library provides:
  - <strong>GSSAPI Key Exchange Methods</strong>: gss-group14-sha256-*,
    gss-group16-sha512-*, gss-nistp256-sha256-*, gss-curve25519-sha256-*
  - <strong>Public Key Algorithms</strong>: ssh-ed25519, ecdsa-sha2-nistp256,
-   ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, ssh-rsa, rsa-sha2-512,
-   rsa-sha2-256, sk-ssh-ed25519@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com
+   ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, rsa-sha2-512, rsa-sha2-256,
+   ssh-rsa, sk-ssh-ed25519@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com,
+   and the matching <i>-cert-v01@openssh.com</i> certificate variants of all of
+   the above
  - <strong>Ciphers</strong>: chacha20-poly1305@openssh.com,
    aes256-gcm@openssh.com, aes128-gcm@openssh.com,
    aes256-ctr, aes192-ctr, aes128-ctr, aes256-cbc, aes192-cbc, aes128-cbc,
-   3des-cbc, blowfish-cbc
+   3des-cbc, <i>blowfish-cbc</i> (optional, deprecated), <i>none</i> (optional)
  - <strong>Compression Schemes</strong>: zlib, <i>zlib@openssh.com</i>, none
  - <strong>MAC mechanisms</strong>: hmac-sha2-256-etm@openssh.com,
    hmac-sha2-512-etm@openssh.com, hmac-sha1-etm@openssh.com, hmac-sha2-256,
-   hmac-sha2-512, hmac-sha1, hmac-sha2-256, hmac-sha2-512
+   hmac-sha2-512, hmac-sha1
  - <strong>Authentication</strong>: none, password, publickey,
    publickey-hostbound-v00@openssh.com, keyboard-interactive, gssapi-with-mic,
    gssapi-keyex
- - <strong>Channels</strong>: shell, exec (incl. SCP wrapper), direct-tcpip,
-   subsystem, auth-agent (auth-agent@openssh.com)
- - <strong>Global Requests</strong>: tcpip-forward, forwarded-tcpip
- - <strong>Channel Requests</strong>: x11, pty, exit-status, signal,
-   exit-signal, keepalive@openssh.com, auth-agent-req
-   (auth-agent-req@openssh.com), direct-streamlocal@openssh.com,
-   no-more-sessions@openssh.com
+ - <strong>Channel types</strong>: session (shell, exec, subsystem),
+   direct-tcpip, forwarded-tcpip, direct-streamlocal@openssh.com (client side),
+   x11, auth-agent (auth-agent@openssh.com)
+ - <strong>Global Requests</strong>: tcpip-forward, cancel-tcpip-forward,
+   keepalive@openssh.com, no-more-sessions@openssh.com
+ - <strong>Channel Requests</strong>: pty-req, shell, exec, subsystem, env,
+   window-change, x11-req, signal, break, exit-status, exit-signal,
+   keepalive@openssh.com, auth-agent-req (auth-agent-req@openssh.com)
  - <strong>Subsystems</strong>: sftp(version 3), <i>OpenSSH Extensions</i>
  - <strong>SFTP</strong>: statvfs@openssh.com, fstatvfs@openssh.com,
    limits@openssh.com, posix-rename@openssh.com, lsetstat@openssh.com,
@@ -59,11 +62,24 @@ The libssh library provides:
  - <strong>Non-blocking</strong>: it can be used both blocking and non-blocking
  - <strong>Your sockets</strong>: the app hands over the socket, or uses libssh sockets
  - <b>OpenSSL</b>, <b>MBedTLS</b> or <b>gcrypt</b> (deprecated): builds with either
+ - <b>FIPS</b> mode support
 
 @section main-additional-features Additional Features
 
  - Client <b>and</b> server support
  - SSHv2 protocol support
+ - Post-quantum hybrid key exchange (ML-KEM and sntrup761) on all backends
+ - <b>FIDO2/U2F</b> security key support (sk-* key types and resident keys)
+ - <b>PKCS#11</b> smartcard support, including Ed25519 keys
+ - SSH agent client authentication and agent forwarding
+ - <b>SFTP</b> client and server, including an asynchronous I/O API
+ - <b>SCP</b> client and server (deprecated API)
+ - <b>sshsig</b> signing and verification of arbitrary data
+ - Session <b>pcap</b> capture for debugging
+ - ssh_config and server config file parsing, including <b>ProxyJump</b>
+ - known_hosts parsing, including hashed host names
+ - <b>kex-strict</b>-{c,s}-v00@openssh.com (Terrapin mitigation) and
+   ext-info-c (RFC 8308)
  - Supports <a href="https://test.libssh.org/" target="_blank">Linux, UNIX, BSD, Solaris, OS/2 and Windows</a>
  - Automated test cases with nightly <a href="https://test.libssh.org/" target="_blank">tests</a>
  - Event model based on poll(2), or a poll(2)-emulation.
