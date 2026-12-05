@@ -515,5 +515,7 @@ LIBSSH_AFTER_4_11_0
         ssh_session_kex_is_gss;
         ssh_userauth_gssapi_keyex;
         ssh_scp_is_closed;
+        sftp_dir_fsetstat;
+        sftp_dir_fstat;
         sftp_fsetstat;
 } LIBSSH_4_11_0;

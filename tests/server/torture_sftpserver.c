@@ -1650,7 +1650,6 @@ static void torture_server_sftp_fstat_fsetstat_dir(void **state)
     struct torture_state *s = NULL;
     struct torture_sftp *tsftp = NULL;
     struct sftp_attributes_struct attr = {0};
-    struct sftp_file_struct dir_file = {0};
     sftp_attributes fattr = NULL;
     sftp_session sftp = NULL;
     sftp_dir dir = NULL;
@@ -1667,12 +1666,16 @@ static void torture_server_sftp_fstat_fsetstat_dir(void **state)
     dir = sftp_opendir(sftp, tsftp->testdir);
     assert_non_null(dir);
 
-    /* The client API has no fstat for directories, but the request only
-     * needs the handle */
-    dir_file.sftp = sftp;
-    dir_file.handle = dir->handle;
+    fattr = sftp_dir_fstat(NULL);
+    assert_null(fattr);
+    rc = sftp_dir_fsetstat(NULL, &attr);
+    assert_int_equal(rc, SSH_ERROR);
 
-    fattr = sftp_fstat(&dir_file);
+    rc = sftp_dir_fsetstat(dir, NULL);
+    assert_int_equal(rc, SSH_ERROR);
+    assert_int_equal(sftp_get_error(sftp), SSH_FX_BAD_MESSAGE);
+
+    fattr = sftp_dir_fstat(dir);
     assert_non_null(fattr);
     assert_int_equal(fattr->type, SSH_FILEXFER_TYPE_DIRECTORY);
     sftp_attributes_free(fattr);
@@ -1680,10 +1683,10 @@ static void torture_server_sftp_fstat_fsetstat_dir(void **state)
     attr.flags = SSH_FILEXFER_ATTR_ACMODTIME;
     attr.atime = 10676;
     attr.mtime = 13467;
-    rc = sftp_fsetstat(&dir_file, &attr);
+    rc = sftp_dir_fsetstat(dir, &attr);
     assert_int_equal(rc, SSH_OK);
 
-    fattr = sftp_fstat(&dir_file);
+    fattr = sftp_dir_fstat(dir);
     assert_non_null(fattr);
     assert_int_equal(fattr->mtime, 13467);
     sftp_attributes_free(fattr);

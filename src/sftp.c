@@ -2055,20 +2055,19 @@ int sftp_setstat(sftp_session sftp, const char *file, sftp_attributes attr)
 }
 
 /* Set file attributes on an open file or directory. */
-int sftp_fsetstat(sftp_file file, sftp_attributes attr)
+static int
+sftp_handle_fsetstat(sftp_session sftp, ssh_string handle, sftp_attributes attr)
 {
-    sftp_session sftp = NULL;
     uint32_t id;
     ssh_buffer buffer = NULL;
     sftp_message msg = NULL;
     sftp_status_message status = NULL;
     int rc;
 
-    if (file == NULL || file->sftp == NULL) {
+    if (sftp == NULL) {
         return -1;
     }
-    sftp = file->sftp;
-    if (file->handle == NULL || attr == NULL) {
+    if (handle == NULL || attr == NULL) {
         ssh_set_error_invalid(sftp->session);
         sftp_set_error(sftp, SSH_FX_BAD_MESSAGE);
         return -1;
@@ -2086,7 +2085,7 @@ int sftp_fsetstat(sftp_file file, sftp_attributes attr)
         return -1;
     }
 
-    rc = ssh_buffer_pack(buffer, "dS", id, file->handle);
+    rc = ssh_buffer_pack(buffer, "dS", id, handle);
     if (rc != SSH_OK) {
         ssh_set_error_oom(sftp->session);
         SSH_BUFFER_FREE(buffer);
@@ -2141,6 +2140,22 @@ int sftp_fsetstat(sftp_file file, sftp_attributes attr)
                   status->errormsg);
     status_msg_free(status);
     return -1;
+}
+
+int sftp_fsetstat(sftp_file file, sftp_attributes attr)
+{
+    if (file == NULL) {
+        return SSH_ERROR;
+    }
+    return sftp_handle_fsetstat(file->sftp, file->handle, attr);
+}
+
+int sftp_dir_fsetstat(sftp_dir dir, sftp_attributes attr)
+{
+    if (dir == NULL) {
+        return SSH_ERROR;
+    }
+    return sftp_handle_fsetstat(dir->sftp, dir->handle, attr);
 }
 
 int
@@ -3214,7 +3229,7 @@ sftp_attributes sftp_lstat(sftp_session session, const char *path) {
   return sftp_xstat(session, path, SSH_FXP_LSTAT);
 }
 
-sftp_attributes sftp_fstat(sftp_file file)
+static sftp_attributes sftp_handle_fstat(sftp_session sftp, ssh_string handle)
 {
     sftp_status_message status = NULL;
     sftp_message msg = NULL;
@@ -3222,46 +3237,48 @@ sftp_attributes sftp_fstat(sftp_file file)
     uint32_t id;
     int rc;
 
-    if (file == NULL) {
+    if (sftp == NULL) {
+        return NULL;
+    }
+    if (handle == NULL) {
+        ssh_set_error_invalid(sftp->session);
+        sftp_set_error(sftp, SSH_FX_BAD_MESSAGE);
         return NULL;
     }
 
-    rc = sftp_get_new_id(file->sftp, &id);
+    rc = sftp_get_new_id(sftp, &id);
     if (rc != SSH_OK) {
         return NULL;
     }
 
     buffer = ssh_buffer_new();
     if (buffer == NULL) {
-        ssh_set_error_oom(file->sftp->session);
-        sftp_set_error(file->sftp, SSH_FX_FAILURE);
+        ssh_set_error_oom(sftp->session);
+        sftp_set_error(sftp, SSH_FX_FAILURE);
         return NULL;
     }
 
-    rc = ssh_buffer_pack(buffer,
-                         "dS",
-                         id,
-                         file->handle);
+    rc = ssh_buffer_pack(buffer, "dS", id, handle);
     if (rc != SSH_OK) {
-        ssh_set_error_oom(file->sftp->session);
+        ssh_set_error_oom(sftp->session);
         SSH_BUFFER_FREE(buffer);
-        sftp_set_error(file->sftp, SSH_FX_FAILURE);
+        sftp_set_error(sftp, SSH_FX_FAILURE);
         return NULL;
     }
 
-    rc = sftp_packet_write(file->sftp, SSH_FXP_FSTAT, buffer);
+    rc = sftp_packet_write(sftp, SSH_FXP_FSTAT, buffer);
     SSH_BUFFER_FREE(buffer);
     if (rc < 0) {
         return NULL;
     }
 
-    rc = sftp_recv_response_msg(file->sftp, id, true, &msg);
+    rc = sftp_recv_response_msg(sftp, id, true, &msg);
     if (rc != SSH_OK) {
         return NULL;
     }
 
     if (msg->packet_type == SSH_FXP_ATTRS){
-        sftp_attributes attr = sftp_parse_attr(file->sftp, msg->payload, 0);
+        sftp_attributes attr = sftp_parse_attr(sftp, msg->payload, 0);
         sftp_message_free(msg);
 
         return attr;
@@ -3271,19 +3288,39 @@ sftp_attributes sftp_fstat(sftp_file file)
         if (status == NULL) {
             return NULL;
         }
-        sftp_set_error(file->sftp, status->status);
-        ssh_set_error(file->sftp->session, SSH_REQUEST_DENIED,
-                "SFTP server: %s", status->errormsg);
+        sftp_set_error(sftp, status->status);
+        ssh_set_error(sftp->session,
+                      SSH_REQUEST_DENIED,
+                      "SFTP server: %s",
+                      status->errormsg);
         status_msg_free(status);
 
         return NULL;
     }
-    ssh_set_error(file->sftp->session, SSH_FATAL,
-            "Received msg %d during fstat()", msg->packet_type);
+    ssh_set_error(sftp->session,
+                  SSH_FATAL,
+                  "Received msg %d during fstat()",
+                  msg->packet_type);
     sftp_message_free(msg);
-    sftp_set_error(file->sftp, SSH_FX_BAD_MESSAGE);
+    sftp_set_error(sftp, SSH_FX_BAD_MESSAGE);
 
     return NULL;
+}
+
+sftp_attributes sftp_fstat(sftp_file file)
+{
+    if (file == NULL) {
+        return NULL;
+    }
+    return sftp_handle_fstat(file->sftp, file->handle);
+}
+
+sftp_attributes sftp_dir_fstat(sftp_dir dir)
+{
+    if (dir == NULL) {
+        return NULL;
+    }
+    return sftp_handle_fstat(dir->sftp, dir->handle);
 }
 
 char *sftp_expand_path(sftp_session sftp, const char *path)

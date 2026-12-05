@@ -633,6 +633,18 @@ LIBSSH_API sftp_attributes sftp_lstat(sftp_session session, const char *path);
 LIBSSH_API sftp_attributes sftp_fstat(sftp_file file);
 
 /**
+ * @brief Get attributes of an open directory using SSH_FXP_FSTAT.
+ *
+ * @param dir  The directory handle returned by sftp_opendir().
+ *
+ * @return     Directory attributes to free with sftp_attributes_free(),
+ *             or NULL on error.
+ *
+ * @see sftp_get_error()
+ */
+LIBSSH_API sftp_attributes sftp_dir_fstat(sftp_dir dir);
+
+/**
  * @brief Free a sftp attribute structure.
  *
  * @param file          The sftp attribute structure to free.
@@ -1187,6 +1199,19 @@ LIBSSH_API int sftp_setstat(sftp_session sftp, const char *file, sftp_attributes
  * @see sftp_get_error()
  */
 LIBSSH_API int sftp_fsetstat(sftp_file file, sftp_attributes attr);
+
+/**
+ * @brief Set attributes on an open directory using SSH_FXP_FSETSTAT.
+ *
+ * @param dir   The directory handle returned by sftp_opendir().
+ * @param attr  Attributes to set, selected by their flags.
+ *
+ * @return      SSH_OK on success, SSH_ERROR on error.
+ *
+ * @see sftp_dir_fstat()
+ * @see sftp_get_error()
+ */
+LIBSSH_API int sftp_dir_fsetstat(sftp_dir dir, sftp_attributes attr);
 
 /**
  * @brief This request is like setstat (excluding mode and size) but sets file
