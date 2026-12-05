@@ -1163,6 +1163,18 @@ torture_server_sftp_setstat(void **state)
     assert_int_equal(tmp_attr->permissions & ACCESSPERMS, mode);
     assert_int_equal(tmp_attr->mtime, mtime);
     assert_int_equal(tmp_attr->atime, atime);
+    sftp_attributes_free(tmp_attr);
+
+    /* The permissions may carry the file type bits, as in the attributes the
+     * server sends. */
+    attr.flags = SSH_FILEXFER_ATTR_PERMISSIONS;
+    attr.permissions = S_IFREG | 0750;
+    rc = sftp_setstat(sftp, name, &attr);
+    assert_int_equal(rc, SSH_OK);
+
+    tmp_attr = sftp_stat(sftp, name);
+    assert_non_null(tmp_attr);
+    assert_int_equal(tmp_attr->permissions, S_IFREG | 0750);
 
     /*negative tests*/
     rc = sftp_setstat(sftp, "not existing", &attr);

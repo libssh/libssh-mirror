@@ -2165,7 +2165,7 @@ process_setstat(sftp_client_message client_msg)
     }
 
     if (msg_flags & SSH_FILEXFER_ATTR_PERMISSIONS) {
-        rv = chmod(filename, client_msg->attr->permissions);
+        rv = chmod(filename, client_msg->attr->permissions & 07777);
         if (rv < 0) {
             int saved_errno = errno;
             SSH_LOG_STRERROR(SSH_LOG_PROTOCOL, saved_errno, "chmod failed: %s");
