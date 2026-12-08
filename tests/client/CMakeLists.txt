@@ -128,3 +128,13 @@ foreach(_CLI_TEST ${LIBSSH_CLIENT_TESTS})
                 ENVIRONMENT ${_TEST_ENV})
     endif()
 endforeach()
+
+# pam_wrapper on PAM < 1.4 (no pam_start_confdir, e.g. CentOS 8) shares
+# /tmp/pam.X directories between processes and removes ones whose creator
+# PID is gone, including the daemonized sshd of a concurrently running test.
+foreach(_pam_test torture_auth torture_auth_cert torture_auth_pkcs11
+                  torture_client_global_requests)
+    if (TEST ${_pam_test})
+        set_tests_properties(${_pam_test} PROPERTIES RESOURCE_LOCK pam_wrapper)
+    endif()
+endforeach()
