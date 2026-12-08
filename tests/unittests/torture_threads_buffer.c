@@ -29,7 +29,10 @@
 
 #include <pthread.h>
 
+/* Lowered for coverage builds, see tests/unittests/CMakeLists.txt */
+#ifndef NUM_THREADS
 #define NUM_THREADS 20
+#endif
 
 #define BUFFER_LIMIT (8 * 1024 * 1024)
 

@@ -36,7 +36,10 @@
 #define LIBSSH_RSA_TESTKEY "libssh_testkey.id_rsa"
 #define LIBSSH_RSA_TESTKEY_PASSPHRASE "libssh_testkey_passphrase.id_rsa"
 
+/* Lowered for coverage builds, see tests/unittests/CMakeLists.txt */
+#ifndef NUM_THREADS
 #define NUM_THREADS 10
+#endif
 
 const char template[] = "temp_dir_XXXXXX";
 const unsigned char RSA_HASH[] = "12345678901234567890";

@@ -175,6 +175,13 @@ if (CMAKE_USE_PTHREADS_INIT)
                         LINK_LIBRARIES ${TEST_TARGET_LIBRARIES} Threads::Threads
         )
 
+        if (WITH_COVERAGE)
+            # The gcov counters are shared by all the threads and make these
+            # tests run for minutes, starving the tests running in parallel.
+            # Many threads add nothing to the coverage.
+            target_compile_definitions(${_UNIT_TEST} PRIVATE NUM_THREADS=4)
+        endif (WITH_COVERAGE)
+
     set_property(TEST ${_UNIT_TEST}
                  PROPERTY
                     ENVIRONMENT ${TORTURE_UNIT_ENVIRONMENT})

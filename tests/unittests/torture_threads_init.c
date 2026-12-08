@@ -28,7 +28,10 @@
 
 #include <pthread.h>
 
+/* Lowered for coverage builds, see tests/unittests/CMakeLists.txt */
+#ifndef NUM_THREADS
 #define NUM_THREADS 20
+#endif
 
 static int run_on_threads(void *(*func)(void *))
 {

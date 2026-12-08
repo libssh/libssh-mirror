@@ -13,7 +13,10 @@
 /* openssl is much faster */
 #define NUM_LOOPS 20000
 #endif
+/* Lowered for coverage builds, see tests/unittests/CMakeLists.txt */
+#ifndef NUM_THREADS
 #define NUM_THREADS 100
+#endif
 
 static int setup(void **state) {
     int rc;
