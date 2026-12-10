@@ -2264,10 +2264,11 @@ static int process_fstat(sftp_client_message client_msg)
     rv = fstat(fd, &st);
     if (rv < 0) {
         int saved_errno = errno;
+        int status;
+
         SSH_LOG_STRERROR(SSH_LOG_PROTOCOL, saved_errno, "fstat failed: %s");
-        sftp_reply_status(client_msg,
-                          unix_errno_to_ssh_stat(saved_errno),
-                          NULL);
+        status = unix_errno_to_ssh_stat(saved_errno);
+        sftp_reply_status(client_msg, status, NULL);
         return SSH_OK;
     }
 
