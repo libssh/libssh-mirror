@@ -115,7 +115,7 @@
 #endif /* HAVE_MLKEM1024 */
 
 #ifdef HAVE_ECC
-#define ECDH "ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,"
+#define ECDH "ecdh-sha2-nistp384,ecdh-sha2-nistp521,ecdh-sha2-nistp256,"
 #define EC_HOSTKEYS "ecdsa-sha2-nistp521," \
                     "ecdsa-sha2-nistp384," \
                     "ecdsa-sha2-nistp256,"
@@ -221,9 +221,9 @@
 #endif
 
 #define FIPS_ALLOWED_KEX FIPS_MLKEM_KEX \
-                         "ecdh-sha2-nistp256,"\
                          "ecdh-sha2-nistp384,"\
                          "ecdh-sha2-nistp521,"\
+                         "ecdh-sha2-nistp256,"\
                          "diffie-hellman-group-exchange-sha256,"\
                          "diffie-hellman-group14-sha256,"\
                          "diffie-hellman-group16-sha512,"\

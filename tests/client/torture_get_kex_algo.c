@@ -15,6 +15,7 @@
 #define SNTRUP761X25519_OPENSSH "sntrup761x25519-sha512@openssh.com"
 #define MLKEM768X25519 "mlkem768x25519-sha256"
 #define MLKEM768NISTP256 "mlkem768nistp256-sha256"
+#define ECDH_SHA2_NISTP384 "ecdh-sha2-nistp384"
 
 static int sshd_setup(void **state)
 {
@@ -80,7 +81,7 @@ static void torture_kex_basic_functionality(void **state)
         MLKEM768X25519,
         MLKEM768NISTP256,
         CURVE25519_SHA256,
-        ECDH_SHA2_NISTP256,
+        ECDH_SHA2_NISTP384,
         DIFFIE_HELLMAN_GROUP_14_SHA_1,
     };
     size_t valid_algorithms_count, i;
